@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VerseCue · Karaoke sync editor</title>
+<meta name="theme-color" content="#101214">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=116">
+<script>
+const compact=matchMedia('(max-width: 699px), (max-width: 999px) and (max-height: 500px) and (pointer: coarse)');
+const systemTheme=matchMedia('(prefers-color-scheme: dark)');
+const hdrScreen=matchMedia('(dynamic-range: high)');
+const hdrVideo=matchMedia('(video-dynamic-range: high)');
+function mobileLayout(){
+ const mobile=navigator.userAgentData?.mobile||/Android|Mobi|iPhone|iPod|iPad/i.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ return compact.matches&&mobile
+}
+function supportsMidnight(){
+ return hdrScreen.matches||hdrVideo.matches
+}
+function preferredTheme(){
+ if(!systemTheme.matches)return 'light';
+ return mobileLayout()&&supportsMidnight()?'midnight':'dark'
+}
+function applyTheme(choice){
+ const root=document.documentElement;
+ root.dataset.theme=choice==='system'?preferredTheme():choice;
+ const phone=mobileLayout();
+ root.dataset.phone=String(phone);
+ document.querySelector('meta[name="theme-color"]').content=getComputedStyle(root).getPropertyValue('--bg').trim()||'#101214'
+}
+try{applyTheme(localStorage.getItem('vc:theme')||'dark')}catch{}
+</script>
+<script src="install.js?v=53"></script>
+</head>
+<body>
+<header>
+ <div class="quick">
+  <button data-i="menu" id="menu" title="Menu" aria-haspopup="dialog" aria-controls="drawer" aria-expanded="false"></button>
+  <div class="divider"></div>
+  <button id="load" title="Load project" aria-label="Load" data-i="folder_open"><span>Load</span></button>
+  <button id="undo" data-i="undo" aria-label="Undo"></button>
+  <button id="redo" data-i="redo" aria-label="Redo"></button>
+ </div>
+ <div id="barSong"><button id="song" title="Song options"><span id="cover"></span><span class="track"><span class="title"><strong id="name"></strong><i data-i="keyboard_arrow_down"></i></span><span id="artist"></span></span></button>
+</div>
+ <div class="actions"><span id="status"></span>
+  <button id="editMode" role="switch" aria-label="Edit lyrics" aria-checked="true" data-target-mode="View mode">
+   <span class="switchTrack" aria-hidden="true"><span class="switchHandle"><i data-i="edit"></i><i data-i="headphones"></i></span></span>
+  </button>
+  <button id="export" class="primary" data-i="download">Export</button>
+ </div>
+</header>
+<aside id="installOffer" hidden aria-label="Install VerseCue">
+ <img src="icon-192.png" width="38" height="38" alt="">
+ <div><strong>Install VerseCue</strong><p>Open from your home screen.</p></div>
+ <button id="installApp" class="primary">Install</button>
+ <button id="dismissInstall" aria-label="Dismiss install offer" data-i="close"></button>
+</aside>
+<dialog id="drawer" aria-label="VerseCue menu">
+ <div class="drawerTop"><div class="brand"><img src="mark.svg" alt="" width="34" height="34">VerseCue</div>
+ <button id="closeMenu" title="Close menu" data-i="close" autofocus></button></div>
+ <div class="drawerBody">
+  <div id="mobileSong"></div>
+  <div class="modeArea"><h3>Sync mode</h3><div class="segment" role="group" aria-label="Timing mode">
+<button data-i="format_align_left" id="lineMode" title="Line by line">Line</button><button data-i="match_word" id="wordMode" title="Word by word">Word</button></div>
+</div>
+  <nav aria-label="Song and lyrics" id="drawerItems"></nav>
+ </div>
+</dialog>
+<main>
+<div id="issues" hidden></div>
+<section id="list" aria-label="Lyrics"></section>
+</main>
+<footer>
+<button id="backToLine" inert aria-label="Back to current line">
+ <span>Back to current line</span>
+ <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 20V4M5 11l7-7 7 7"/>
+ </svg>
+</button>
+<div class="player">
+<div id="toast" role="log" aria-label="Notifications"></div>
+<div class="timeline"><time id="elapsed">00:00.000</time><div id="wave"><canvas></canvas><input id="seek" type="range" aria-label="Playback position" min="0" max="84000" step="1" value="0"></div><time id="total">01:24.000</time></div>
+<div class="controls">
+<div class="settings"><button id="speed" title="Playback speed">1×</button>
+<div id="volumeControl">
+<button data-i="volume_up" id="mute" title="Volume" aria-controls="volumePanel" aria-expanded="false"></button>
+<div id="volumePanel" hidden>
+<output for="volume" id="volumeLevel">80%</output>
+<input id="volume" aria-label="Volume" aria-orientation="vertical" type="range" min="0" max="100" value="80">
+</div></div></div>
+<div class="transport"><button id="rewind" title="Back 5 seconds" data-i="replay_5"></button><button class="primary" id="play" data-i="play_arrow" aria-label="Play"></button><button id="forward" title="Forward 5 seconds" data-i="forward_5"></button></div>
+<div class="playerActions">
+<button id="playerAppearance" data-i="contrast" title="Appearance" aria-haspopup="dialog"></button>
+<div class="sync"><span>Sync</span><button id="prev" data-i="arrow_upward" title="Go back and clear timing for the previous line"></button><button class="primary" data-i="arrow_downward" id="next" title="Sync line and advance"></button></div>
+</div>
+</div></div></footer>
+<div id="pop" hidden></div>
+<dialog id="helpOverlay" aria-labelledby="helpTitle"></dialog>
+<dialog id="dialog" aria-labelledby="heading"></dialog>
+<input type="file" hidden id="audioFile" accept="audio/*,.m4a,.flac,.ogg,.mp3,.wav,.aac,.opus">
+<input type="file" hidden id="projectFile" accept=".versecue">
+<input type="file" hidden id="lyricFile" accept=".lrc,.srt,.ttml,.xml,.lyricsfile,.yaml,.yml,.txt,.vtt">
+<audio id="audio" preload="auto"></audio>
+<script src="icons-600.js?v=75"></script><script src="yaml.js"></script><script src="tags.js"></script><script src="formats.js?v=47"></script><script src="follow.js?v=119"></script><script src="project.js?v=78"></script><script src="app.js?v=119"></script>
+</body></html>
