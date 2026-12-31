@@ -1300,7 +1300,7 @@ function chooseProject(){
 function exportMenu(){
  const formats=[['lrc','LRC · Line timestamps'],['srt','SRT · Subtitles'],['ttml','TTML · Timed text'],['lyricsfile','Lyricsfile · YAML'],['vtt','WebVTT · Subtitles'],['txt','TXT · Plain text']];
  if(wordMode())formats.unshift(['enhanced','Enhanced LRC · Word timestamps']);
- modal('Export','<p>'+esc(p.title)+' · '+p.lines.length+' lines</p><h3>VerseCue project</h3><p>Continue editing later, even with unfinished timing. Includes lyrics, splits, and any attached audio and artwork.</p>'+
+ modal('Export','<p>'+esc(p.title)+' · '+p.lines.length+' lines</p><h3>VerseCue project</h3><p>Use this to back up an editable copy of the current project outside this browser in a file on your device. Restore it on any device with the "Upload project" button in the Load Project menu. Includes all lyrics and timing, plus any attached audio and artwork. Downloading unfinished projects is supported.</p>'+
  button('projectDownload','Download .versecue','download','wide outlined')+
  (p.lines.length?'<hr><h3>Lyrics</h3><label for="format">File format</label><div class="formatPicker"><select id="format">'+formats.map(([v,k])=>'<option value="'+v+'">'+k+'</option>').join('')+'</select>'+icon('keyboard_arrow_down')+'</div><p id="formatNote" style="margin-top:15px"></p>'+actions(primary('getFile','Download','download')):'<div id="err" class="error" role="alert"></div>'));
  click('projectDownload',()=>{
@@ -1850,7 +1850,7 @@ function help(overAppearance=false){
 
   <h3>5. Export your lyrics</h3>
   <p>Tap <strong>Export</strong>. Under <strong>Lyrics</strong>, choose <strong>LRC</strong> for line timing or <strong>Enhanced LRC</strong> for word timing. Tap <strong>Download</strong>.</p>
-  <p>To save an editable copy with the audio, choose <strong>Download .versecue</strong>.</p>
+  <p>You can also download an editable copy of the current project to transfer or back up your work by tapping <strong>Download .versecue</strong> in the Export dialog.</p>
 
   <h3>Sing along in <strong>${modeLabel('View mode')}</strong></h3>
   <p>Ready to enjoy the song? Tap the pencil beside <strong>Export</strong> to hide the editing controls. Press <strong>Play</strong> and follow the lyrics as you sing along. Tap the headphones to return to <strong>${modeLabel('Edit mode')}</strong>.</p>
