@@ -1,11 +1,22 @@
 'use strict';
-// Keep authorization in memory. Each transfer is started by the user.
+// Keep short-lived authorization within this tab, including across reloads.
 const drive=(()=>{
  const scope='https://www.googleapis.com/auth/drive.appdata';
  const base='https://www.googleapis.com',files='/drive/v3/files';
  const fields='id,name,description,appProperties,modifiedTime,version';
+ const sessionKey='vc:drive:session';
  let session,library;
- function signOut(){session=null}
+ function signOut(){
+  session=null;
+  try{window.sessionStorage.removeItem(sessionKey)}catch{}
+ }
+ try{
+  const saved=JSON.parse(window.sessionStorage.getItem(sessionKey));
+  if(saved&&saved.clientId===window.googleClientId&&saved.clientId&&
+   typeof saved.account==='string'&&saved.account&&typeof saved.token==='string'&&saved.token&&
+   Number.isFinite(saved.until)&&saved.until>Date.now())session=saved;
+  else if(saved)signOut()
+ }catch{signOut()}
  function account(){
   if(session&&Date.now()>=session.until)signOut();
   return session?.account
@@ -43,16 +54,18 @@ const drive=(()=>{
   signal.throwIfAborted();
   if(!response.access_token||!google.accounts.oauth2.hasGrantedAllScopes(response,scope))
    throw Error('Allow access to VerseCue’s private Drive folder to continue.');
-  const auth={token:response.access_token,until:Date.now()+response.expires_in*1000-30000};
+  const auth={clientId:window.googleClientId,token:response.access_token,until:Date.now()+response.expires_in*1000-30000};
   session=auth;
   try{
    const {user}=await json('/drive/v3/about',{fields:'user(displayName,emailAddress)'},signal);
-   auth.account=user.emailAddress||user.displayName||'Google Drive'
+   signal.throwIfAborted();
+   auth.account=user.emailAddress||user.displayName||'Google Drive';
+   if(session===auth)try{window.sessionStorage.setItem(sessionKey,JSON.stringify(auth))}catch{}
   }catch(e){if(session===auth)signOut();throw e}
  }
  async function request(url,signal,options={}){
   const auth=session;
-  if(!auth||Date.now()>=auth.until)throw Error('Your session expired. Sign in again.');
+  if(!auth||Date.now()>=auth.until){signOut();throw Error('Your session expired. Sign in again.')}
   let res;
   try{
    res=await fetch(url,{...options,signal,headers:{Authorization:'Bearer '+auth.token,...options.headers}})

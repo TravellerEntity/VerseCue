@@ -4,7 +4,7 @@ const signal=new AbortController().signal;
 const scope='https://www.googleapis.com/auth/drive.appdata';
 const id='12345678-1234-4321-abcd-123456789abc';
 const file={name:'Song.versecue',description:'Artist',appProperties:{projectId:id},id:'f',modifiedTime:'2026-01-01T00:00:00Z',version:'1'};
-function client(handle,allowed=true){
+function client(handle,allowed=true,sessionStorage){
  const google={accounts:{oauth2:{
   initTokenClient(options){
    assert.equal(options.scope,scope);
@@ -18,8 +18,21 @@ function client(handle,allowed=true){
   if(url.includes('/about?'))return Response.json({user:{emailAddress:'user@example.com'}});
   return handle(new URL(url),options)
  };
- return new Function('google','window','fetch','packProject',source+';return drive')(google,{googleClientId:'test'},fetch,()=>new Blob(['demo']))
+ return new Function('google','window','fetch','packProject',source+';return drive')(google,{googleClientId:'test',sessionStorage},fetch,()=>new Blob(['demo']))
 }
+test('reload restores only valid sessions and discards expired or rejected ones',async()=>{
+ let data=null;
+ const storage={getItem:()=>data,setItem:(key,value)=>{data=value},removeItem:()=>{data=null}};
+ const reload=()=>client(()=>new Response(null,{status:401}),true,storage);
+ await reload().signIn(signal);
+ assert.equal(reload().account(),'user@example.com');
+ await assert.rejects(reload().list(signal),/Sign in again/);
+ assert.equal(data,null);
+ await reload().signIn(signal);
+ data=JSON.stringify({...JSON.parse(data),until:Date.now()-1});
+ assert.equal(reload().account(),undefined);
+ assert.equal(data,null)
+});
 test('consent is required and sign-out ends the session',async()=>{
  const denied=client(null,false);
  await assert.rejects(denied.signIn(signal),/Allow access/);

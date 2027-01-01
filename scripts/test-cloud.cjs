@@ -14,7 +14,7 @@ async function main(browser){
    const json=data=>route.fulfill({json:data});
    if(u.origin==='https://example.test'){
     if(path.endsWith('/google-client.js')){
-     refreshed=u.searchParams.has('refresh');
+     refreshed=refreshed||u.searchParams.has('refresh');
      const stale=width===360&&!refreshed;
      return route.fulfill({contentType:'application/javascript',body:stale?"const googleClientId='';":"window.googleClientId='mock';"})
     }
@@ -112,7 +112,7 @@ async function main(browser){
  await a.click('localTab');await a.click('transfer0');await a.click('separate');
  await a.page.waitForSelector('#transfer1');assert.equal(files.length,2);
  assert.notEqual(files[1].appProperties.projectId,id);
- await b.load();await b.page.fill('#cloudQuery','(2)');
+ await b.page.reload();await b.load();await b.page.fill('#cloudQuery','(2)');
  const pair=b.page.locator('.driveActions button');
  assert.deepEqual(await pair.allTextContents(),['','']);
  const [left,right]=await pair.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
@@ -127,7 +127,8 @@ async function main(browser){
  assert.equal(files.length,1);assert.equal(files[0].appProperties.projectId,id);
  assert.deepEqual(await records(b.page),local);
  await a.click('x');await a.heading('Load project');
- await a.click('x');await a.click('menu');await a.click('drawerCloud');await a.click('signOut');
+ await a.click('x');await a.page.reload();await a.click('menu');await a.click('drawerCloud');await a.click('signOut');
+ await a.page.reload();await a.click('menu');await a.click('drawerCloud');
  await a.page.waitForSelector('#googleSignIn');
  assert.deepEqual(errors,[]);
  console.log('Desktop and mobile Drive transfers passed')
