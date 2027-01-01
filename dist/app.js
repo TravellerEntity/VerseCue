@@ -1749,8 +1749,9 @@ function themeDialog(){
   select(theme,id);theme=id;try{localStorage.setItem('vc:theme',id)}catch{}paint()
  })
 }
-function legal(){
+function legal(section){
  modal('Legal',$('legalText').innerHTML);
+ if(section)dlg.querySelector('[data-policy="'+section+'"]').open=true;
  for(const summary of dlg.querySelectorAll('summary'))summary.insertAdjacentHTML('afterbegin',icon('keyboard_arrow_down'))
 }
 function licenses(){
@@ -2055,4 +2056,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save(false,
 setInterval(()=>{if(!audio.paused&&!scrub?.dragged)save(false,false)},4000);
 for(const query of [systemTheme,compact,hdrScreen,hdrVideo])query.addEventListener('change',paint);
 paint();setRate(rate);setVolume(read('volume',80));loadTrack();draw(true);rememberCurrent();
+const policyPage=location.pathname.match(/\/(privacy|terms)\.html$/);
+if(policyPage){
+ // Closing the dialog returns to the editor URL. Keep the direct link on reload.
+ if(!history.state?.verseCueDialog){
+  history.replaceState(null,'','./');
+  history.pushState({verseCueDialog:1},'',policyPage[1]+'.html')
+ }
+ legal(policyPage[1])
+}
 
