@@ -125,7 +125,11 @@ const cloud=(()=>{
    const source=upload?local:remote,target=upload?remote:local;
    const q=normalize(input.value),matches=source.filter(s=>normalize(s.title+' '+s.artist).includes(q));
    rows.innerHTML=matches.map((s,i)=>{
-    const also=target.some(t=>t.id===s.id)?(upload?'Also in Drive':'Also on device'):'';
+    const other=target.find(t=>t.id===s.id);
+    const deviceDate=upload?s.changed:other?.changed;
+    const driveDate=upload?other?.changed:s.changed;
+    const also=!other?'':driveDate===deviceDate?'Up to date':
+     driveDate>deviceDate?'Newer in Drive':'Newer on device';
     const track='<span class="track"><strong class="cut">'+esc(s.title)+'</strong>'+
      (s.artist?'<small class="cut">'+esc(s.artist)+'</small>':'')+'<small>Updated '+stamp(s.changed)+'</small>'+
      (also?'<small class="also">'+also+'</small>':'')+'</span>';

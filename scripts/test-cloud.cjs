@@ -82,6 +82,15 @@ async function main(browser){
  assert.equal(files.length,1);
  const id=files[0].appProperties.projectId;
  assert.equal(files[0].appProperties.editedAt,String(edited));
+ for(const [delta,label] of [[1,'Newer in Drive'],[-1,'Newer on device'],[0,'Up to date']]){
+  files[0].appProperties.editedAt=String(edited+delta);
+  await a.click('retryCloud');
+  for(const tab of ['driveTab','localTab']){
+   await a.click(tab);
+   assert.equal(await a.page.locator('#cloudRows .also').innerText(),label)
+  }
+ }
+ await a.click('driveTab');
  const details=page=>page.locator('#cloudRows .track > *').evaluateAll(lines=>lines.map(el=>{
   const {fontSize,fontWeight,lineHeight,color}=getComputedStyle(el);
   const {width,height,top}=el.getBoundingClientRect();
