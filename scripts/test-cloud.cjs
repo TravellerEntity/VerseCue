@@ -60,6 +60,17 @@ async function main(browser){
   const manifest=JSON.parse(fs.readFileSync('dist/manifest.webmanifest','utf8'));
   await page.goto(width===360?new URL(manifest.start_url,site).href:site);
   const click=id=>page.locator('#'+id).click(),heading=text=>page.getByRole('heading',{name:text,exact:true}).waitFor();
+  await click('menu');await click('drawerLegal');await heading('Legal');
+  const policies=page.locator('#dialog details.legal');
+  for(const [i,count] of [7,8].entries()){
+   const section=policies.nth(i);
+   await section.locator('summary').click();
+   assert.equal(await section.locator('h3').count(),count);
+   assert.ok(await section.locator('a[href="mailto:entitycodes@gmail.com"]').isVisible());
+   assert.ok(await page.locator('#dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
+   await section.locator('summary').click()
+  }
+  await click('x');
   const load=async()=>{await click('menu');await click('drawerLoad');await click('cloudProjects')};
   const login=async()=>{
    await load();await click('cancel');await heading('Load project');

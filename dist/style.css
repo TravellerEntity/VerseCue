@@ -369,6 +369,14 @@ header{
 .license summary::-webkit-details-marker{display:none}
 .license summary svg{transform:rotate(-90deg)}
 .license[open] summary svg{transform:none}
+.legal summary{min-height:48px;font-weight:600}
+.legal article{padding:4px 0 16px;overflow-wrap:anywhere}
+.legal ul{padding-left:1.25rem;margin:10px 0}
+.legal li{margin:10px 0;color:var(--text);font-size:.94rem;font-weight:450;line-height:1.55}
+.legal h3{margin-top:1.4rem}
+#dialog:has(.legal){width:min(620px,94vw)}
+#dialog:has(.legal) .panelrow{position:sticky;top:-24px;background:var(--panel);padding-block:10px;margin-top:-10px;z-index:1}
+@media(max-width:350px){#dialog:has(.legal) .panelrow{top:-16px}}
 
 .row.draft{cursor:default}
 .draft #draftText{min-width:0;padding:8px 12px;background:var(--panel);border:1px dashed var(--edge);color:var(--fg);cursor:text}

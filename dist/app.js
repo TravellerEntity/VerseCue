@@ -1749,6 +1749,10 @@ function themeDialog(){
   select(theme,id);theme=id;try{localStorage.setItem('vc:theme',id)}catch{}paint()
  })
 }
+function legal(){
+ modal('Legal',$('legalText').innerHTML);
+ for(const summary of dlg.querySelectorAll('summary'))summary.insertAdjacentHTML('afterbegin',icon('keyboard_arrow_down'))
+}
 function licenses(){
  const credits=[['Google Sans','SIL Open Font License 1.1','google-sans'],['Google Sans Flex','SIL Open Font License 1.1','flex'],['Noto Sans Mono','SIL Open Font License 1.1','noto-sans-mono'],['Material Symbols Rounded','Apache 2.0','icons'],['js-yaml','MIT','yaml'],['jsmediatags','BSD 3-Clause','tags']];
  modal('Licenses & credits','<p>Open a component to read its copyright notice and license.</p>'+credits.map(([name,type,id])=>'<details class="license"><summary>'+icon('keyboard_arrow_down')+esc(name)+' · '+type+'</summary><pre id="lic-'+id+'"></pre></details>').join('')+
@@ -1981,7 +1985,8 @@ const sections=[
  [
   ['drawerTheme','Appearance','contrast',themeDialog],
   ['drawerHelp','Help &amp; shortcuts','help',help],
-  ['drawerLicenses','Licenses & credits','info',licenses]
+  ['drawerLicenses','Licenses & credits','info',licenses],
+  ['drawerLegal','Legal','description',legal]
  ]
 ];
 $('drawerItems').innerHTML=sections.map(group=>'<div class="navGroup">'+group.map(([id,title,ic])=>button(id,title,ic)).join('')+'</div>').join('');
