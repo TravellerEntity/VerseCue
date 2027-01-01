@@ -7,6 +7,8 @@ for(const [index,name] of ['privacy','terms'].entries()){
  const document=documents[index].replace('<details ','<details open ');
  const title=document.match(/<summary>(.*?)<\/summary>/)[1];
  const page=html.replace(/<title>.*?<\/title>/,'<title>'+title+'</title>')
+  .replace('href="https://verspin.app/"','href="https://verspin.app/'+name+'.html"')
+  .replace(/<meta name="description".*?>/,'<meta name="description" content="'+title+'">')
   .replace('<body>', '<body><noscript><dialog open aria-label="Legal" style="position:fixed;inset:0;z-index:999">'+document+'</dialog></noscript>');
  if(!page.includes('<details open '))throw Error('Missing legal fallback');
  fs.writeFileSync('dist/'+name+'.html',page)
