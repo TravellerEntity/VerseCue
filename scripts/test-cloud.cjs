@@ -45,6 +45,10 @@ async function main(browser){
     uploading=Object.assign(file||{id:'f'+files.length},data);
     return route.fulfill({status:200,headers:{Location:'https://www.googleapis.com/session','Access-Control-Expose-Headers':'Location'}})
    }
+   if(file&&req.method()==='DELETE'){
+    files.splice(files.indexOf(file),1);
+    return route.fulfill({status:204})
+   }
    if(file&&u.searchParams.get('alt')==='media'){
     if(delayDownload)await new Promise(resolve=>setTimeout(resolve,300));
     return route.fulfill({body:file.blob})
@@ -108,6 +112,20 @@ async function main(browser){
  await a.click('localTab');await a.click('transfer0');await a.click('separate');
  await a.page.waitForSelector('#transfer1');assert.equal(files.length,2);
  assert.notEqual(files[1].appProperties.projectId,id);
+ await b.load();await b.page.fill('#cloudQuery','(2)');
+ const pair=b.page.locator('.driveActions button');
+ assert.deepEqual(await pair.allTextContents(),['','']);
+ const [left,right]=await pair.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+ assert.equal(right.x-left.right,3);assert.equal(left.y,right.y);assert.ok(right.right<=360);
+ await b.click('cloudDelete0');await b.heading('Delete cloud project?');
+ await b.click('cancel');await b.page.waitForSelector('#cloudDelete0');
+ assert.equal(files.length,2);
+ await b.click('cloudDelete0');files[1].version='9';await b.click('confirmCloudDelete');
+ await b.page.getByText(/Drive copy changed/).waitFor();assert.equal(files.length,2);
+ await b.click('cancel');await b.click('cloudDelete0');await b.click('confirmCloudDelete');
+ await b.page.getByText('No matching projects.').waitFor();
+ assert.equal(files.length,1);assert.equal(files[0].appProperties.projectId,id);
+ assert.deepEqual(await records(b.page),local);
  await a.click('x');await a.heading('Load project');
  await a.click('x');await a.click('menu');await a.click('drawerCloud');await a.click('signOut');
  await a.page.waitForSelector('#googleSignIn');

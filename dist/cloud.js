@@ -22,7 +22,7 @@ const cloud=(()=>{
   try{await work(signal)}
   catch(e){
    if(signal.aborted)return;
-   if(!drive.account()&&($('cloudRows')||$('replace')))return settings(true,e.message);
+   if(!drive.account()&&($('cloudRows')||$('replace')||$('confirmCloudDelete')))return settings(true,e.message);
    error.textContent=e.message||'Transfer failed. Try again.'
   }finally{
    if(control===pending){
@@ -98,16 +98,37 @@ const cloud=(()=>{
   function show(){
    $('driveTab').setAttribute('aria-pressed',String(!upload));
    $('localTab').setAttribute('aria-pressed',String(upload));
-   $('direction').textContent=upload?'Choose a local project to upload to Google Drive.':'Choose a Drive project to download and open here.';
+   $('direction').textContent=upload?'Choose a local project to upload to Google Drive.':'Download a project to open it here or delete its Drive copy.';
    const source=upload?local:remote,target=upload?remote:local;
    const q=normalize(input.value),matches=source.filter(s=>normalize(s.title+' '+s.artist).includes(q));
    rows.innerHTML=matches.map((s,i)=>{
     const also=target.some(t=>t.id===s.id)?(upload?'Also in Drive':'Also on device'):'';
-    return button('transfer'+i,'<span class="track"><strong class="cut">'+esc(s.title)+'</strong>'+
+    const track='<span class="track"><strong class="cut">'+esc(s.title)+'</strong>'+
      (s.artist?'<small class="cut">'+esc(s.artist)+'</small>':'')+'<small>Updated '+stamp(s.changed)+'</small>'+
-     (also?'<small class="also">'+also+'</small>':'')+'</span><span class="transferAction">'+icon(upload?'arrow_upward':'download')+(upload?'Upload':'Download')+'</span>','','choice')
+     (also?'<small class="also">'+also+'</small>':'')+'</span>';
+    if(upload)return button('transfer'+i,track+'<span class="transferAction">'+icon('arrow_upward')+'Upload</span>','','choice');
+    return '<div class="choice driveRow">'+track+'<div class="driveActions">'+
+     '<button id="transfer'+i+'" class="primary" aria-label="Download '+esc(s.title)+'" title="Download">'+icon('download')+'</button>'+
+     '<button id="cloudDelete'+i+'" class="primary destructive" aria-label="Delete '+esc(s.title)+' from Google Drive" title="Delete from Google Drive">'+icon('delete')+'</button></div></div>'
    }).join('')||'<p>'+(q?'No matching projects.':upload?'No projects saved on this device.':'No backups yet. Choose This device to upload your first project.')+'</p>';
-   matches.forEach((s,i)=>click('transfer'+i,()=>transfer(s)))
+   matches.forEach((s,i)=>{
+    click('transfer'+i,()=>transfer(s));
+    if(!upload)click('cloudDelete'+i,()=>confirmDelete(s))
+   })
+  }
+  function confirmDelete(song){
+   if(!drive.account())return settings(true);
+   modal('Delete cloud project?','<p>Permanently delete “'+esc(song.title)+'”, its lyrics, timings and saved audio from Google Drive? This cannot be undone.</p>'+
+    '<p>Local copies will stay on your devices.</p>'+feedback+
+    '<div id="cloudBody" class="buttons">'+button('cancel','Cancel')+primary('confirmCloudDelete','Delete','',true)+'</div>');
+   click('cancel',reload);click('x',reload);
+   click('confirmCloudDelete',()=>run('Deleting Drive copy…',async signal=>{
+    await drive.remove(song.file,signal);
+    signal.throwIfAborted();
+    last='Deleted “'+song.title+'” from Drive · '+stamp(Date.now());
+    toast('Deleted “'+song.title+'” from Google Drive');
+    reload()
+   }))
   }
   input.oninput=show;
   click('driveTab',()=>{upload=false;show()});click('localTab',()=>{upload=true;show()});

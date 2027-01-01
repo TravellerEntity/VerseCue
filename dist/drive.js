@@ -112,5 +112,9 @@ const drive=(()=>{
   if(!location||new URL(location).origin!==base)throw Error('Drive did not return a valid upload URL.');
   await request(location,signal,{method:'PUT',body:blob})
  }
- return {prepare,signIn,signOut,account,list,download,upload}
+ async function remove(file,signal){
+  await check(file,signal);
+  await request(base+path(file),signal,{method:'DELETE'})
+ }
+ return {prepare,signIn,signOut,account,list,download,upload,remove}
 })();
