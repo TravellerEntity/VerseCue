@@ -10,7 +10,18 @@ const drive=(()=>{
   if(session&&Date.now()>=session.until)signOut();
   return session?.account
  }
- function prepare(){
+ async function prepare(){
+  // An installed window may still have the original empty configuration.
+  if(!window.googleClientId){
+   await new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='./google-client.js?refresh='+Date.now();
+    script.onload=()=>{script.remove();resolve()};
+    script.onerror=()=>{script.remove();reject(Error('Could not load sign-in settings. Check your connection and try again.'))};
+    document.head.append(script)
+   });
+   if(!window.googleClientId)throw Error('Google sign-in isn’t configured for this site yet.')
+  }
   if(window.google?.accounts?.oauth2)return Promise.resolve();
   if(!library)library=new Promise((resolve,reject)=>{
    const script=document.createElement('script');
@@ -24,7 +35,7 @@ const drive=(()=>{
  async function signIn(signal){
   const response=await new Promise((resolve,reject)=>{
    const client=google.accounts.oauth2.initTokenClient({
-    client_id:googleClientId,scope,include_granted_scopes:false,
+    client_id:window.googleClientId,scope,include_granted_scopes:false,
     callback:resolve,error_callback:()=>reject(Error('Sign-in stopped. Allow pop-ups and try again.'))
    });
    client.requestAccessToken({prompt:'select_account'})

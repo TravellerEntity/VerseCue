@@ -18,7 +18,7 @@ function client(handle,allowed=true){
   if(url.includes('/about?'))return Response.json({user:{emailAddress:'user@example.com'}});
   return handle(new URL(url),options)
  };
- return new Function('google','googleClientId','fetch','packProject',source+';return drive')(google,'test',fetch,()=>new Blob(['demo']))
+ return new Function('google','window','fetch','packProject',source+';return drive')(google,{googleClientId:'test'},fetch,()=>new Blob(['demo']))
 }
 test('consent is required and sign-out ends the session',async()=>{
  const denied=client(null,false);

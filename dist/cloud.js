@@ -51,11 +51,6 @@ const cloud=(()=>{
    return
   }
   const sign=$('googleSignIn');
-  if(!googleClientId){
-   sign.disabled=true;
-   $('err').textContent='Google sign-in isn’t configured for this site yet.';
-   return
-  }
   function prepare(){
    sign.onclick=prepare;
    run('Loading Google sign-in…',async signal=>{

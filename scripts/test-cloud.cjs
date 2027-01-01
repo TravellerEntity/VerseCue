@@ -7,12 +7,17 @@ async function main(browser){
   const page=await browser.newPage({viewport:{width,height:780},reducedMotion:'reduce'});
   page.setDefaultTimeout(4000);
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
-  let uploading,delayDownload=false;
+  let uploading,delayDownload=false,refreshed=false;
+  if(width===360)await page.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
   await page.route('**/*',async route=>{
    const req=route.request(),u=new URL(req.url()),path=u.pathname;
    const json=data=>route.fulfill({json:data});
    if(u.origin==='https://example.test'){
-    if(path.endsWith('/google-client.js'))return route.fulfill({contentType:'application/javascript',body:"const googleClientId='mock';"});
+    if(path.endsWith('/google-client.js')){
+     refreshed=u.searchParams.has('refresh');
+     const stale=width===360&&!refreshed;
+     return route.fulfill({contentType:'application/javascript',body:stale?"const googleClientId='';":"window.googleClientId='mock';"})
+    }
     const file='dist/'+(path.split('/').pop()||'index.html');
     return fs.existsSync(file)?route.fulfill({path:file}):route.abort()
    }
@@ -47,13 +52,16 @@ async function main(browser){
    if(file)return json({version:file.version});
    return route.abort()
   });
-  await page.goto(site);
+  const manifest=JSON.parse(fs.readFileSync('dist/manifest.webmanifest','utf8'));
+  await page.goto(width===360?new URL(manifest.start_url,site).href:site);
   const click=id=>page.locator('#'+id).click(),heading=text=>page.getByRole('heading',{name:text,exact:true}).waitFor();
   const load=async()=>{await click('menu');await click('drawerLoad');await click('cloudProjects')};
   const login=async()=>{
    await load();await click('cancel');await heading('Load project');
    await click('cloudProjects');await click('signIn');await click('googleSignIn');
    await heading('Cloud projects');await page.locator('#cloudBody').waitFor();
+   assert.equal(refreshed,width===360);
+   assert.equal(await page.evaluate(()=>window.googleClientId),'mock');
   };
   return {page,click,heading,load,login,delay(value){delayDownload=value}}
  }
