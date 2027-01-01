@@ -968,12 +968,13 @@ function endHint(i,j,start){
  return end>start?time(end):fallback
 }
 function editTime(i,j){
- const part=target(i,j),at=position(),preview=timePreview(i,j);
  function field(id,label,value){
   return '<label for="'+id+'">'+label+'</label><div class="timeField">'+
    '<input id="'+id+'" class="mono" placeholder="MM:SS.mmm" autocomplete="off" value="'+(value==null?'':time(value))+'">'+
    button(id+'Now','Use player time','schedule','accent')+'</div>'
  }
+ if(!compact.matches)return desktopTime(i,j,field);
+ const part=target(i,j),at=position(),preview=timePreview(i,j);
  modal('Edit '+p.mode+' time',field('clock','Start time',part.t??at)+field('endClock','End time',part.manualEnd)+
   actions(button('clear','Clear')+primary('apply','Apply')));
  dlg.querySelector('.panelrow').after(preview);
@@ -1496,7 +1497,7 @@ function commitJump(){
 function updateModalAudio(){
  if(!output)return;
  const {context,gain,filter}=output;
- const open=dlg.open;
+ const open=dlg.open&&!dlg.querySelector?.('#timeStudio');
  if(output.open===open)return;
  output.open=open;
  const now=context.currentTime,nyquist=context.sampleRate/2;
