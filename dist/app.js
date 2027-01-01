@@ -65,7 +65,7 @@ function closePop(){
  pop.inert=true;pop.hidden=true;
  if(pop.anchor===$('song'))$('song').setAttribute('aria-expanded','false')
 }
-function closeDialog(){dismissPanel(dlg);closePop()}
+function closeDialog(){cloud.cancel();dismissPanel(dlg);closePop()}
 function dismissPanel(panel){
  if(!panel.open||panel.inert)return;
  const motion=panel.getAnimations?.({subtree:true}).filter(a=>a.animationName?.startsWith('panel'))||[];
@@ -225,7 +225,17 @@ function save(manual=false,modified=true,modeChanged=false){
  song.revision=crypto.randomUUID();
  const storeMode=modeChanged||(!existing&&viewOnly);
  projects[p.id]=p;
- const packed=p.lines.map(l=>{
+ const saved=write('song:'+p.id,localRecord(song));
+ if(saved){p.revision=song.revision;p.changed=song.changed}
+ const ok=saved&&write('current',p.id)&&
+  (!storeMode||write('viewOnly:'+p.id,!!viewOnly));
+ $('status').innerHTML=ok?icon('check_circle')+'Saved locally':icon('warning')+'Save failed';
+ if(!ok)toast('Browser storage is unavailable or full. Export a backup.');
+ else if(manual)toast('Saved “'+p.title+'” in this browser');
+ return ok
+}
+function localRecord(song){
+ const packed=song.lines.map(l=>{
   const data=[l.text,l.t,l.end];
   // A Line project can still have a complete Word track. Only omit redundant data.
   if(song.mode==='word'||l.words.some((w,j)=>w.joined||w.bg||w.end!=null||
@@ -240,14 +250,7 @@ function save(manual=false,modified=true,modeChanged=false){
   if(l.manualEnd!=null)data[4]=l.manualEnd;
   return data
  });
- const saved=write('song:'+p.id,{...song,lines:packed});
- if(saved){p.revision=song.revision;p.changed=song.changed}
- const ok=saved&&write('current',p.id)&&
-  (!storeMode||write('viewOnly:'+p.id,!!viewOnly));
- $('status').innerHTML=ok?icon('check_circle')+'Saved locally':icon('warning')+'Save failed';
- if(!ok)toast('Browser storage is unavailable or full. Export a backup.');
- else if(manual)toast('Saved “'+p.title+'” in this browser');
- return ok
+ return {...song,lines:packed}
 }
 function snapshot(){return JSON.stringify({mode:p.mode,cur:p.cur,lines:p.lines})}
 function change(fn,follow=true,only=null){
@@ -1076,7 +1079,8 @@ function songForm(edit=false){
 }
 function savedSongs(){
  const songs=Object.values(projects).sort((a,b)=>b.changed-a.changed);
- modal('Load project','<input id="find" type="search" placeholder="Search title or artist" aria-label="Search projects"><div id="songs"></div><hr><div class="error" id="err" role="alert"></div><div class="projectActions">'+button('newSong','New project','add','primary')+button('uploadProject','Upload project','upload_file','outlined')+'</div>'+autosaveNote());
+ modal('Load project','<input id="find" type="search" placeholder="Search title or artist" aria-label="Search projects"><div id="songs"></div><hr><div class="error" id="err" role="alert"></div><div class="projectActions">'+button('newSong','New project','add','primary')+button('uploadProject','Upload project','upload_file','outlined')+'</div>'+autosaveNote()+cloud.driveButton());
+ click('cloudProjects',cloud.open);
  function show(){
  const q=normalize($('find').value),res=songs.filter(s=>normalize(s.title+' '+s.artist).includes(q));
  $('songs').innerHTML=res.map((s,i)=>{
@@ -1878,7 +1882,7 @@ function help(overAppearance=false){
   <p><strong>Show countdown during breaks</strong> adds a timer beside the three dots in <strong>${modeLabel('View mode')}</strong>. It counts down the seconds until the next line. Turn it off to see just the dots.</p>
   <p><strong>Minimum break duration</strong> sets how long a pause needs to be for the dots to appear. Choose 5s to show breaks of five seconds or longer.</p>
   <hr style="margin-block:20px">
-  `+'<h3>Keyboard shortcuts</h3><ul class="shortcutList">'+rows+'</ul><h3>Storage</h3><p>Projects and audio are kept in this browser. Export backups before clearing site data. Your saved songs are searchable under Load.</p>';
+  `+'<h3>Keyboard shortcuts</h3><ul class="shortcutList">'+rows+'</ul><h3>Storage</h3><p>Projects and audio are kept in this browser. Export backups before clearing site data. Your saved songs are searchable under Load.</p><p>You can also <em>manually</em> back up projects to Google Drive. Sign in under <strong>Cloud sync</strong>, then open <strong>Load project → Cloud projects</strong>. Choose <strong>This device</strong> to upload a project or <strong>Google Drive</strong> to download it on another device.</p>';
  if(!overAppearance){
   modal('How to sync',content);
   fitExamples(dlg);
@@ -1955,7 +1959,8 @@ const sections=[
  [
   ['drawerNew','New project','add',()=>songForm()],
   ['drawerAudio','Open audio','audio_file',audioChooser],
-  ['drawerLoad','Load project','folder_open',savedSongs]
+  ['drawerLoad','Load project','folder_open',savedSongs],
+  ['drawerCloud','Cloud sync','cloud',()=>cloud.settings()]
  ],
  [
   ['drawerTheme','Appearance','contrast',themeDialog],

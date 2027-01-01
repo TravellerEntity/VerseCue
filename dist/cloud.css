@@ -1,0 +1,40 @@
+@property --google-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes googleOrbit{to{--google-angle:360deg}}
+#dialog button.googleButton{position:relative;background:var(--panel);gap:12px}
+.googleButton::after{
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:conic-gradient(from var(--google-angle),#4285f4,#ea4335,#fbbc05,#34a853,#4285f4);
+ mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+ padding:1px;opacity:0;transition:opacity .32s,inset .32s,padding .32s
+}
+@media(hover:hover){.googleButton:enabled:hover::after{opacity:1;inset:-2px;padding:2px}}
+.googleButton:focus-visible::after{opacity:1;inset:-2px;padding:2px}
+#cloudSettings{margin-left:auto}
+.cloudStatus,.copyInfo{padding:15px;border-radius:16px;background:var(--bg);margin:14px 0;overflow-wrap:anywhere}
+.cloudStatus{display:flex;align-items:center;gap:15px}
+.cloudStatus svg,.copyInfo small,#cloudRows .also,.transferAction{color:var(--accent)}
+.cloudStatus p,.copyInfo p,#direction{font-size:.88rem}
+.copyInfo strong{display:block;margin:4px 0}
+#direction{margin:14px 0 10px}
+#cloudBody .segment button{padding:0 6px;white-space:normal}
+#cloudRows,#songs:has(.split){max-height:38dvh;overflow:auto;margin-top:10px;overscroll-behavior:contain;padding:4px}
+#cloudRows .choice{padding:12px 6px}
+#cloudRows .choice+.choice{border-top:1px solid var(--border)}
+#cloudRows p{padding:18px 0;text-align:center}
+.transferAction{display:grid;justify-items:center;gap:4px;font-size:.78rem}
+#cloudProgress{display:flex;align-items:center;justify-content:center;gap:14px;padding:22px 0;color:var(--text)}
+.morph{width:34px;height:34px;background:var(--accent);border-radius:50%}
+#dialog:has(#cloudProgress:not([hidden])) #cloudBody{display:none}
+#dialog:has(#cloudProgress:not([hidden])) #retryCloud{display:none}
+#dialog:has(#cloudProgress:not([hidden])) #cloudSettings{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+ .googleButton::after{animation:googleOrbit 9s linear infinite}
+ .morph{border-radius:0;animation:cloudMorph 3.2s infinite cubic-bezier(.3,0,.2,1)}
+}
+@keyframes cloudMorph{
+ 0%{transform:rotate(0deg);clip-path:polygon(96% 50%,96% 56%,94% 62%,92% 68%,90% 73%,86% 78%,83% 83%,78% 86%,73% 90%,68% 92%,62% 94%,56% 96%,50% 96%,44% 96%,38% 94%,32% 92%,27% 90%,22% 86%,17% 83%,14% 78%,10% 73%,8% 68%,6% 62%,4% 56%,4% 50%,4% 44%,6% 38%,8% 32%,10% 27%,14% 22%,17% 17%,22% 14%,27% 10%,32% 8%,38% 6%,44% 4%,50% 4%,56% 4%,62% 6%,68% 8%,73% 10%,78% 14%,83% 17%,86% 22%,90% 27%,92% 32%,94% 38%,96% 44%)}
+ 25%{transform:rotate(135deg);clip-path:polygon(94% 50%,94% 56%,94% 62%,94% 68%,94% 75%,93% 83%,89% 89%,83% 93%,75% 94%,68% 94%,62% 94%,56% 94%,50% 94%,44% 94%,38% 94%,32% 94%,25% 94%,17% 93%,11% 89%,7% 83%,6% 75%,6% 68%,6% 62%,6% 56%,6% 50%,6% 44%,6% 38%,6% 32%,6% 25%,7% 17%,11% 11%,17% 7%,25% 6%,32% 6%,38% 6%,44% 6%,50% 6%,56% 6%,62% 6%,68% 6%,75% 6%,83% 7%,89% 11%,93% 17%,94% 25%,94% 32%,94% 38%,94% 44%)}
+ 50%{transform:rotate(270deg);clip-path:polygon(99% 50%,96% 56%,90% 61%,86% 65%,86% 71%,87% 78%,85% 85%,78% 87%,71% 86%,65% 86%,61% 90%,56% 96%,50% 99%,44% 96%,39% 90%,35% 86%,29% 86%,22% 87%,15% 85%,13% 78%,14% 71%,14% 65%,10% 61%,4% 56%,1% 50%,4% 44%,10% 39%,14% 35%,14% 29%,13% 22%,15% 15%,22% 13%,29% 14%,35% 14%,39% 10%,44% 4%,50% 1%,56% 4%,61% 10%,65% 14%,71% 14%,78% 13%,85% 15%,87% 22%,86% 29%,86% 35%,90% 39%,96% 44%)}
+ 75%{transform:rotate(405deg);clip-path:polygon(99% 50%,98% 56%,95% 62%,90% 67%,85% 70%,79% 72%,74% 74%,69% 75%,66% 77%,62% 79%,59% 82%,55% 86%,50% 90%,44% 93%,38% 95%,32% 95%,26% 92%,21% 88%,17% 83%,16% 76%,15% 70%,16% 64%,18% 59%,19% 54%,19% 50%,19% 46%,18% 41%,16% 36%,15% 30%,16% 24%,17% 17%,21% 12%,25% 8%,32% 5%,38% 5%,44% 7%,50% 10%,55% 14%,59% 18%,62% 21%,66% 23%,69% 25%,74% 26%,79% 28%,85% 30%,90% 33%,95% 38%,98% 44%)}
+ 100%{transform:rotate(540deg);clip-path:polygon(96% 50%,96% 56%,94% 62%,92% 68%,90% 73%,86% 78%,83% 83%,78% 86%,73% 90%,68% 92%,62% 94%,56% 96%,50% 96%,44% 96%,38% 94%,32% 92%,27% 90%,22% 86%,17% 83%,14% 78%,10% 73%,8% 68%,6% 62%,4% 56%,4% 50%,4% 44%,6% 38%,8% 32%,10% 27%,14% 22%,17% 17%,22% 14%,27% 10%,32% 8%,38% 6%,44% 4%,50% 4%,56% 4%,62% 6%,68% 8%,73% 10%,78% 14%,83% 17%,86% 22%,90% 27%,92% 32%,94% 38%,96% 44%)}
+}

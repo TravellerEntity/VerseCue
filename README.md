@@ -1,6 +1,6 @@
 # VerseCue
 
-[Try VerseCue](https://versecue.travellerentity.chatgpt.site) · An intuitive, configurable browser-based karaoke editor for syncing lyrics to audio on desktop and mobile with support for a variety of lyric formats.
+[Try VerseCue](https://travellerentity.github.io/VerseCue/) · An intuitive, configurable browser-based karaoke editor for syncing lyrics to audio on desktop and mobile with support for a variety of lyric formats.
 
 ## Sync your first song
 
@@ -13,6 +13,15 @@ Replay a section in **Edit mode** to correct the timing. Switch to **View mode**
 VerseCue saves projects in your browser. Download a `.versecue` file to back up your work or move it to another device. It includes your lyrics, timing, and any attached audio and artwork.
 
 Export synced lyrics as LRC, Enhanced LRC, TTML, SRT, WebVTT, or Lyricsfile YAML. Choose TXT for plain lyrics.
+
+## Configure Google Drive
+
+1. In [Google Cloud](https://console.cloud.google.com/apis/library/drive.googleapis.com), enable Google Drive API for your project. Configure Google Auth Platform branding, audience and data access. Request only `https://www.googleapis.com/auth/drive.appdata`. Add test users if the app is in testing.
+2. Create an OAuth client of type **Web application**. Add `https://travellerentity.github.io` as an authorized JavaScript origin. Leave off the project path. For local testing, also add `http://localhost:8000` and open the site at that origin.
+3. Paste the public client ID ending in `.apps.googleusercontent.com` between the quotes in [dist/google-client.js](dist/google-client.js). Keep the client secret out of the repository. Push to main and let GitHub Pages deploy.
+4. Open **Cloud sync** and sign in. Under **Load project → Cloud projects**, upload from **This device**. On a second device, sign in with the same account, select **Google Drive** and download the project. Test replacing and keeping separate copies with a disposable project.
+
+Transfers are manual. The [private app folder](https://developers.google.com/workspace/drive/api/guides/appdata) is hidden from the Drive file browser. Keep the same Google Cloud project across deployments so users can reach their backups. Deleting VerseCue’s hidden app data in Drive removes those backups. The [Google access token](https://developers.google.com/identity/oauth2/web/guides/use-token-model) stays in memory. Sign in again after a reload or expiration. Signing out clears the local session and leaves the Drive files intact.
 
 ## Run locally
 
@@ -31,3 +40,5 @@ With Node.js 24 installed, run the following from the repository root.
 ```sh
 node --test tests/*.test.js
 ```
+
+With Playwright and Chrome installed, run `node scripts/test-cloud.cjs` for the two-device browser test. It intercepts Google sign-in and Drive requests and needs no credentials.
