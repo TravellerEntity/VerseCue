@@ -74,13 +74,21 @@ async function main(browser){
  await a.page.evaluate(async()=>{
   const file=new Blob([new Uint8Array(5200000)],{type:'audio/mpeg'});
   const art=new Blob(['cover'],{type:'image/png'});
-  p.audio='test';await storage('put',p.audio,{file,art});save()
+  p.artist='Test artist';p.audio='test';await storage('put',p.audio,{file,art});save()
  });
  await a.login();await a.click('localTab');await a.click('transfer0');
  await a.page.waitForSelector('#cloudRows .also');
  assert.equal(files.length,1);
  const id=files[0].appProperties.projectId;
- await a.click('localTab');await a.click('transfer0');await a.heading('Project already exists');
+ const details=page=>page.locator('#cloudRows .track > *').evaluateAll(lines=>lines.map(el=>{
+  const {fontSize,fontWeight,lineHeight,color}=getComputedStyle(el);
+  const {width,height,top}=el.getBoundingClientRect();
+  return {fontSize,fontWeight,lineHeight,color,width,height,offset:top-el.parentElement.getBoundingClientRect().top}
+ }));
+ const driveDetails=await details(a.page);
+ assert.equal(driveDetails.length,4);
+ await a.click('localTab');assert.deepEqual(await details(a.page),driveDetails);
+ await a.click('transfer0');await a.heading('Project already exists');
  await a.click('cancel');await a.click('transfer0');await a.heading('Project already exists');
  files[0].version='2';
  await a.click('replace');await a.page.getByText(/Drive copy changed/).waitFor();
@@ -119,7 +127,10 @@ async function main(browser){
  assert.deepEqual(await b.page.evaluate(async()=>{
   const media=await storage('get',p.audio);return [media.file.size,await media.art.text()]
  }),[5200000,'cover']);
- await b.load();await b.click('transfer0');await b.heading('Project already exists');
+ await b.load();await b.page.waitForSelector('#cloudRows .also');
+ const mobileDetails=await details(b.page);
+ await b.click('localTab');assert.deepEqual(await details(b.page),mobileDetails);
+ await b.click('driveTab');await b.click('transfer0');await b.heading('Project already exists');
  assert.equal(await b.page.locator('.copyInfo').count(),2);
  await b.click('replace');await b.page.waitForSelector('#dialog',{state:'hidden'});
  assert.equal((await records(b.page)).length,1);
