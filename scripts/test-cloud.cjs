@@ -91,8 +91,22 @@ async function main(browser){
  const b=await device(360);
  await b.login();
  assert.deepEqual(await b.page.locator('#dialog').boundingBox(),{x:0,y:0,width:360,height:780});
+ await b.page.emulateMedia({reducedMotion:'no-preference'});
  await b.click('cloudSettings');await b.heading('Cloud sync');
- assert.equal(await b.page.locator('dialog[open]').count(),2);await b.click('cloudClose');
+ assert.equal(await b.page.locator('dialog[open]').count(),2);
+ const overlay=b.page.locator('#cloudOverlay');
+ assert.deepEqual(await overlay.evaluate(panel=>panel.getAnimations({subtree:true}).map(a=>a.animationName).filter(n=>n?.startsWith('panel')).sort()),
+  ['panelFade','panelMove','panelShade']);
+ await overlay.evaluate(async panel=>{
+  const motion=panel.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith('panel'));
+  await Promise.all(motion.map(a=>a.finished));
+  panel.querySelector('#cloudClose').click();
+  await Promise.all(motion.map(a=>a.ready));
+  if(!panel.inert||!panel.open||!motion.every(a=>a.playbackRate<0))
+   throw Error('Expected a reversed dialog animation')
+ });
+ await overlay.waitFor({state:'hidden'});
+ await b.page.emulateMedia({reducedMotion:'reduce'});
  b.delay(true);await b.click('transfer0');
  await b.page.getByText('Downloading project…').waitFor();await b.click('x');
  await b.heading('Load project');await b.page.waitForTimeout(400);

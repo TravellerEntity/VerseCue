@@ -472,8 +472,8 @@ html[data-phone=true] body{background:linear-gradient(to top,var(--panel) env(sa
 /* Keep each panel and its backdrop on a shared timeline for reversal. */
 @media(prefers-reduced-motion:no-preference){
  :root{--arrive:cubic-bezier(.16,1,.3,1);--leave:cubic-bezier(.35,0,.7,.45)}
- :is(#dialog,#helpOverlay)[open]{animation:panelMove 235ms var(--arrive) both,panelFade 235ms ease both}
- :is(#dialog,#helpOverlay)[open]::backdrop{animation:panelShade 235ms ease both}
+ :is(#dialog,#helpOverlay,#cloudOverlay)[open]{animation:panelMove 235ms var(--arrive) both,panelFade 235ms ease both}
+ :is(#dialog,#helpOverlay,#cloudOverlay)[open]::backdrop{animation:panelShade 235ms ease both}
  @keyframes panelMove{from{transform:translateY(14px) scale(.965)}to{transform:none}}
  @keyframes panelFade{from{opacity:0}51.06383%,100%{opacity:1}}
  @keyframes panelShade{from{opacity:0}89.3617%,100%{opacity:1}}

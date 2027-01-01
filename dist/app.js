@@ -66,10 +66,10 @@ function closePop(){
  if(pop.anchor===$('song'))$('song').setAttribute('aria-expanded','false')
 }
 function closeDialog(){cloud.cancel();dismissPanel(dlg);closePop()}
-function dismissPanel(panel){
+function dismissPanel(panel,afterClose){
  if(!panel.open||panel.inert)return;
  const motion=panel.getAnimations?.({subtree:true}).filter(a=>a.animationName?.startsWith('panel'))||[];
- if(!motion.length){panel.close();return}
+ if(!motion.length){panel.close();afterClose?.();return}
  panel.inert=true;
  const token=panel.dismissal={};
  const time=motion.find(a=>a.animationName!=='panelGroup')?.currentTime||0;
@@ -83,6 +83,7 @@ function dismissPanel(panel){
   panel.close();
   panel.inert=false;
   delete panel.dismissal
+  afterClose?.()
  })
 }
 function showPanel(panel){
@@ -1924,7 +1925,8 @@ drawer.addEventListener('cancel',e=>{
 let removingStep=false;
 function syncDialogHistory(){
  if(removingStep)return;
- const depth=$('cloudOverlay').open||helpOverlay.open&&!helpOverlay.inert?2:(dlg.open&&!dlg.inert)||(drawer.open&&!drawer.inert)?1:0;
+ const overlay=$('cloudOverlay');
+ const depth=overlay.open&&!overlay.inert||helpOverlay.open&&!helpOverlay.inert?2:(dlg.open&&!dlg.inert)||(drawer.open&&!drawer.inert)?1:0;
  const current=Number(history.state?.verseCueDialog)||0;
  if(depth>current){
   history.pushState({verseCueDialog:depth},'')

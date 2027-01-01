@@ -7,10 +7,15 @@ const cloud=(()=>{
  const branded=(id,label,img,title)=>'<button id="'+id+'" class="wide outlined googleButton" title="'+title+'"><img width="20" height="20" alt="" src="google-'+img+'.png">'+label+'</button>';
  const driveButton=()=>branded('cloudProjects','Cloud projects','drive','Transfer projects with Google Drive');
  const feedback='<div id="cloudProgress" role="status" hidden><span class="morph"></span><span></span></div><div class="error" id="err" role="alert"></div>';
- function hideOverlay(){
+ function hideOverlay(afterClose){
   cancel();
   const panel=$('cloudOverlay');
-  if(panel.open){panel.close();panel.replaceChildren()}
+  const finish=()=>{
+   panel.replaceChildren();
+   if(typeof afterClose==='function')afterClose()
+  };
+  if(panel.open)dismissPanel(panel,finish);
+  else finish()
  }
  function overLibrary(title,html){
   if(!$('cloudRows'))return modal(title,html);
@@ -22,7 +27,7 @@ const cloud=(()=>{
    html.replace('id="cloudProgress"','id="overlayProgress"').replace('id="cloudBody"','id="overlayBody"').replace('id="err"','id="overlayError"');
   click('cloudClose',hideOverlay);
   panel.oncancel=e=>{e.preventDefault();hideOverlay()};
-  if(!panel.open)panel.showModal()
+  showPanel(panel)
  }
  function back(fn){
   const x=$('cloudClose')||$('x');
@@ -63,7 +68,7 @@ const cloud=(()=>{
   if(fromLoad)back($('cloudRows')?hideOverlay:account?()=>library():savedSongs);
   ($('overlayError')||$('err')).textContent=notice;
   if(account){
-   click('signOut',()=>{drive.signOut();last='';hideOverlay();if($('cloudRows'))savedSongs();settings(fromLoad)});
+   click('signOut',()=>{drive.signOut();last='';hideOverlay(()=>{if($('cloudRows'))savedSongs();settings(fromLoad)})});
    click('cloudProjects',$('cloudRows')?hideOverlay:()=>library());
    return
   }
@@ -99,7 +104,8 @@ const cloud=(()=>{
   click('separate',()=>choose(true));click('replace',()=>choose(false))
  }
  function library(upload=false,query=''){
-  hideOverlay();
+  if($('cloudOverlay').open)return hideOverlay(()=>library(upload,query));
+  cancel();
   if(!drive.account())return settings(true);
   modal('Cloud projects','<div id="cloudBody"><div class="segment" role="group" aria-label="Project location">'+
    button('driveTab','Google Drive')+button('localTab','This device')+'</div>'+
