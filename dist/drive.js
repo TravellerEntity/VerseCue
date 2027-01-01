@@ -96,7 +96,10 @@ const drive=(()=>{
    for(const file of page.files||[]){
     const id=file.appProperties?.projectId;
     if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)||!file.name.endsWith('.versecue'))continue;
-    rows.push({id,title:file.name.slice(0,-9),artist:file.description||'',changed:Date.parse(file.modifiedTime),file})
+    // Older backups recorded only the Drive file's modification time.
+    const edited=Number(file.appProperties.editedAt);
+    const changed=Number.isSafeInteger(edited)&&edited>0&&edited<=8640000000000000?edited:Date.parse(file.modifiedTime);
+    rows.push({id,title:file.name.slice(0,-9),artist:file.description||'',changed,file})
    }
    pageToken=page.nextPageToken
   }while(pageToken);
@@ -113,7 +116,8 @@ const drive=(()=>{
  }
  async function upload(song,media,file,signal){
   const blob=packProject(song,media);
-  const metadata={name:song.title+'.versecue',description:song.artist,appProperties:{projectId:song.id}};
+  const metadata={name:song.title+'.versecue',description:song.artist,
+   appProperties:{projectId:song.id,editedAt:String(song.changed)}};
   if(file)await check(file,signal);
   else metadata.parents=['appDataFolder'];
   // Resumable sessions support projects with large binary audio and artwork.

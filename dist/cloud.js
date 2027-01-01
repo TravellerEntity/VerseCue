@@ -184,6 +184,7 @@ const cloud=(()=>{
        const {song,media}=await drive.download(there.file,signal);
        signal.throwIfAborted();
        song.id=separate?crypto.randomUUID():there.id;
+       song.changed=there.changed;
        if(separate||!here)uniqueTitle(song,localSongs());
        await install(song,media,separate?null:here,signal);
        last='Downloaded “'+song.title+'” · '+stamp(Date.now());
@@ -218,7 +219,7 @@ const cloud=(()=>{
   if((previous?(!stored||stored.revision!==previous.revision||stored.changed!==previous.changed):stored||projects[song.id])||
    (p.id===song.id&&p.revision!==stored?.revision))
    throw Error('The local copy changed. Reload VerseCue and try again.');
-  song.changed=Date.now();song.revision=crypto.randomUUID();
+  song.revision=crypto.randomUUID();
   const {viewOnly,...data}=song;
   if(!write('song:'+song.id,localRecord(data)))throw Error('Could not save this project. Check browser storage.');
   if(!write('viewOnly:'+song.id,viewOnly))toast('Could not save the viewing preference.');

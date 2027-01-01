@@ -96,6 +96,30 @@ function projectStore(){
  ]});
  return storage
 }
+test('Updated follows project content, independent of playback, cursor, view and save actions',t=>{
+ t.mock.timers.enable({apis:['Date'],now:1700000000000});
+ const storage=projectStore(),s=projectSession(storage);
+ s.open('word');
+ const p=s.current(),original=p.changed;
+ t.mock.timers.tick(60000);
+ p.pos=900;p.cur=[0,1];p.viewOnly=true;
+ s.save(false,false,true);s.save(true);
+ s.change(()=>p.cur=[0,0]);s.undo();
+ assert.equal(p.changed,original);
+ assert.equal(JSON.parse(storage['vc:song:word']).changed,original);
+ p.viewOnly=false;s.save(false,false,true);
+ for(const edit of [
+  ()=>{p.title='New title'},()=>{p.artist='Singer'},()=>{p.audio='new recording'},
+  ()=>{delete p.audio},()=>{p.draft={i:0,text:'draft',editing:true}},
+  ()=>{p.lines[0].words[1].manualEnd=2250},()=>{p.lines[0].words[1].bg=true},
+  ()=>{p.lines[0].text='Edited lyric'}
+ ]){
+  t.mock.timers.tick(60000);edit();s.save();
+  assert.equal(p.changed,Date.now())
+ }
+ t.mock.timers.tick(60000);s.switchMode('line');assert.equal(p.changed,Date.now());
+ t.mock.timers.tick(60000);s.undo();assert.equal(p.changed,Date.now())
+});
 test('opening another project never rewrites either song and each keeps its own undo stack',()=>{
  const storage=projectStore(),s=projectSession(storage);
  const before=storage['vc:song:word'],other=storage['vc:song:line'];

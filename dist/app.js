@@ -222,18 +222,31 @@ function save(manual=false,modified=true,modeChanged=false){
  // Only an explicit switch or an imported project should write this preference.
  // A background tab saving playback position may still have the old mode.
  const {viewOnly,...song}=p;
- song.changed=Date.now();
- song.revision=crypto.randomUUID();
+ const record=localRecord(song);
+ // A full save can also come from Ctrl+S, undo or a cursor-only timing step.
+ // Compare the persisted content, ignoring playback and editor preferences.
+ const edited=!stored||projectContent(record)!==projectContent(stored);
+ record.changed=edited?Date.now():stored.changed;
+ record.revision=crypto.randomUUID();
  const storeMode=modeChanged||(!existing&&viewOnly);
  projects[p.id]=p;
- const saved=write('song:'+p.id,localRecord(song));
- if(saved){p.revision=song.revision;p.changed=song.changed}
+ const saved=write('song:'+p.id,record);
+ if(saved){p.revision=record.revision;p.changed=record.changed}
  const ok=saved&&write('current',p.id)&&
   (!storeMode||write('viewOnly:'+p.id,!!viewOnly));
  $('status').innerHTML=ok?icon('check_circle')+'Saved locally':icon('warning')+'Save failed';
  if(!ok)toast('Browser storage is unavailable or full. Export a backup.');
  else if(manual)toast('Saved “'+p.title+'” in this browser');
  return ok
+}
+function projectContent({pos,cur,viewOnly,revision,changed,...content}){
+ // Old records omit join flags. Match the whitespace inference in line().
+ for(const [,,,words] of content.lines){
+  if(words)words.forEach((w,j)=>{
+   w[3]??=j>0&&!/\s$/.test(words[j-1][0])&&!/^\s/.test(w[0])
+  })
+ }
+ return JSON.stringify(content)
 }
 function localRecord(song){
  const packed=song.lines.map(l=>{

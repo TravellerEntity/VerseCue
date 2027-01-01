@@ -76,10 +76,12 @@ async function main(browser){
   const art=new Blob(['cover'],{type:'image/png'});
   p.artist='Test artist';p.audio='test';await storage('put',p.audio,{file,art});save()
  });
+ const edited=await a.page.evaluate(()=>p.changed);
  await a.login();await a.click('localTab');await a.click('transfer0');
  await a.page.waitForSelector('#cloudRows .also');
  assert.equal(files.length,1);
  const id=files[0].appProperties.projectId;
+ assert.equal(files[0].appProperties.editedAt,String(edited));
  const details=page=>page.locator('#cloudRows .track > *').evaluateAll(lines=>lines.map(el=>{
   const {fontSize,fontWeight,lineHeight,color}=getComputedStyle(el);
   const {width,height,top}=el.getBoundingClientRect();
@@ -124,6 +126,7 @@ async function main(browser){
  await b.page.waitForSelector('#dialog',{state:'hidden'});
  const records=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('vc:song:')).map(k=>JSON.parse(localStorage[k])));
  assert.equal((await records(b.page))[0].id,id);
+ assert.equal((await records(b.page))[0].changed,edited);
  assert.deepEqual(await b.page.evaluate(async()=>{
   const media=await storage('get',p.audio);return [media.file.size,await media.art.text()]
  }),[5200000,'cover']);
@@ -138,9 +141,11 @@ async function main(browser){
  await b.page.waitForSelector('#dialog',{state:'hidden'});
  const local=await records(b.page);
  assert.equal(local.length,2);assert.notEqual(local[0].id,local[1].id);
+ assert.ok(local.every(song=>song.changed===edited));
  await a.click('localTab');await a.click('transfer0');await a.click('separate');
  await a.page.waitForSelector('#transfer1');assert.equal(files.length,2);
  assert.notEqual(files[1].appProperties.projectId,id);
+ assert.ok(files.every(file=>file.appProperties.editedAt===String(edited)));
  await b.page.reload();await b.load();await b.page.fill('#cloudQuery','(2)');
  const pair=b.page.locator('.driveActions button');
  assert.deepEqual(await pair.allTextContents(),['','']);
