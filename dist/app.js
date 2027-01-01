@@ -1085,7 +1085,7 @@ function savedSongs(){
  }).join('')||'<p style="padding:18px 0">No matching projects in this browser.</p>';
  res.forEach((s,i)=>{
  click('load'+i,()=>activate(s));
- click('del'+i,()=>confirmAction('Delete project?','<strong>Permanently delete</strong> “'+s.title+'”, its lyrics, timings and saved audio from this browser? This cannot be undone.','Delete',()=>{
+ click('del'+i,()=>confirmAction('Delete project?','Permanently delete “'+s.title+'”, its lyrics, timings and saved audio from this browser? This cannot be undone.','Delete',()=>{
  try{localStorage.removeItem('vc:song:'+s.id);localStorage.removeItem('vc:resume:'+s.id);localStorage.removeItem('vc:draft:'+s.id);localStorage.removeItem('vc:viewOnly:'+s.id)}catch{}
  delete projects[s.id];releaseAudio(s.audio);
  if(s.id===p.id)activate(Object.values(projects)[0]||home);else save(false,false);
