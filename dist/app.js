@@ -823,7 +823,7 @@ function draw(follow=false,only=null){
   splitLayout.disconnect();
   $('status').textContent='';
   $('artist').textContent='';
-  list.innerHTML='<div class="startSong"><div class="startIcon">'+icon('music_note')+'</div><h2>Verspin</h2><p>Sync lyrics to music by line or word. Projects stay on this device unless you export them or back them up to Google Drive.</p>'+primary('createSong','New project','add')+'<small><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Use</a></small></div>';
+  list.innerHTML='<div class="startSong"><div class="startIcon">'+icon('music_note')+'</div><h2>Verspin</h2><p>Sync lyrics to music by line or word. Tap the button to get started now, or import an existing project from the <span role="img" aria-label="Load">'+icon('folder_open')+'</span>&nbsp;menu.</p>'+primary('createSong','New project','add')+'<small><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Use</a></small></div>';
   click('createSong',()=>songForm());
   rebuildCues();
   return
@@ -1093,7 +1093,7 @@ function songForm(edit=false){
 }
 function savedSongs(){
  const songs=Object.values(projects).sort((a,b)=>b.changed-a.changed);
- modal('Load project','<input id="find" type="search" placeholder="Search title or artist" aria-label="Search projects"><div id="songs"></div><hr><div class="error" id="err" role="alert"></div><div class="projectActions">'+button('newSong','New project','add','primary')+button('uploadProject','Upload project','upload_file','outlined')+'</div>'+autosaveNote()+cloud.driveButton());
+ modal('Load project','<input id="find" type="search" placeholder="Search title or artist" aria-label="Search projects"><div id="songs"></div><hr>'+autosaveNote()+'<div class="error" id="err" role="alert"></div><div class="projectActions">'+button('newSong','New project','add','primary')+button('uploadProject','Upload project','upload_file','outlined')+'</div>'+cloud.driveButton());
  click('cloudProjects',cloud.open);
  function show(){
  const q=normalize($('find').value),res=songs.filter(s=>normalize(s.title+' '+s.artist).includes(q));
