@@ -387,6 +387,7 @@ header{
 .noProject .player button:disabled,.noProject .modeArea button:disabled{opacity:1}
 .noProject #list{display:flex;padding:0}
 .startSong{margin:auto;display:grid;justify-items:center;text-align:center;gap:14px;padding:22px}
+.startSong p svg{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.22em}
 .startIcon{background:var(--tint);color:var(--accent);display:grid;place-items:center;width:86px;height:86px;border-radius:30px;margin-bottom:6px}
 .startIcon svg{width:46px;height:46px}
 .startSong h2{font-size:clamp(1.75rem,4vw,2.5rem);line-height:1.12}

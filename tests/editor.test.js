@@ -96,7 +96,7 @@ test('autosave notices follow the project and audio actions',()=>{
  forms.songForm();
  assert.match(html,/Create project.*published_with_changes<em>Autosaves in this browser<\/em><\/p><hr>/);
  forms.songForm(true);assert.doesNotMatch(html,/autosaveNote/);
- forms.savedSongs();assert.match(html,/New project.*Autosaves in this browser<\/em><\/p>.*Cloud projects<\/button>$/);
+ forms.savedSongs();assert.match(html,/<hr>.*Autosaves in this browser<\/em><\/p>.*New project.*Upload project.*Cloud projects<\/button>$/);
  forms.audioChooser();
  assert.match(html,/wide primary.*replace_audioUse with these lyrics.*<hr>.*wide outlined.*audio_fileOpen as a new project.*Autosaves in this browser/);
  handlers.fileAttach();handlers.fileOpen();
