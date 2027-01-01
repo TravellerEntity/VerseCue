@@ -3,7 +3,7 @@
 const drive=(()=>{
  const scope='https://www.googleapis.com/auth/drive.appdata';
  const base='https://www.googleapis.com',files='/drive/v3/files';
- const fields='id,name,description,appProperties,modifiedTime,version';
+ const fields='id,name,description,appProperties,modifiedTime,version,size';
  const sessionKey='vc:drive:session';
  const installed=window.navigator?.standalone===true||window.matchMedia?.('(display-mode: standalone)').matches;
  const appKey='vc:drive:installed';
@@ -109,12 +109,41 @@ const drive=(()=>{
    if(session===auth)await remember(auth)
   }catch(e){if(session===auth)signOut();throw e}
  }
- async function request(url,signal,options={}){
+ // XHR exposes upload progress as well as download progress. Keep metadata on fetch.
+ function transferBytes(url,signal,headers,body,progress,size){
+  return new Promise((resolve,reject)=>{
+   signal.throwIfAborted();
+   const xhr=new XMLHttpRequest();
+   const abort=()=>xhr.abort();
+   const total=body?.size||Number(size)||0;
+   const events=body?xhr.upload:xhr;
+   events.onprogress=e=>progress(e.loaded,e.lengthComputable?e.total:total);
+   xhr.open(body?'PUT':'GET',url);
+   xhr.responseType='blob';
+   for(const [name,value] of Object.entries(headers))xhr.setRequestHeader(name,value);
+   xhr.onload=()=>{
+    const ok=xhr.status>=200&&xhr.status<300;
+    if(ok){
+     const bytes=body?.size??xhr.response.size;
+     progress(bytes,bytes)
+    }
+    resolve({ok,status:xhr.status,blob:async()=>xhr.response,json:async()=>JSON.parse(await xhr.response.text())})
+   };
+   xhr.onerror=xhr.onabort=xhr.ontimeout=()=>reject(Error('Transfer interrupted'));
+   xhr.onloadend=()=>signal.removeEventListener('abort',abort);
+   signal.addEventListener('abort',abort,{once:true});
+   progress(0,total);
+   xhr.send(body??null)
+  })
+ }
+ async function request(url,signal,options={},progress,size){
   const auth=session;
   if(!auth||Date.now()>=auth.until){signOut();throw Error('Your session expired. Sign in again.')}
   let res;
   try{
-   res=await fetch(url,{...options,signal,headers:{Authorization:'Bearer '+auth.token,...options.headers}})
+   const headers={Authorization:'Bearer '+auth.token,...options.headers};
+   res=progress?await transferBytes(url,signal,headers,options.body,progress,size)
+    :await fetch(url,{...options,signal,headers})
   }catch(e){
    signal.throwIfAborted();
    throw Error('Could not reach Drive. Check your connection and refresh the list before retrying.')
@@ -155,12 +184,12 @@ const drive=(()=>{
   const latest=await json(path(file),{fields:'version'},signal);
   if(latest.version!==file.version)throw changed()
  }
- async function download(file,signal){
-  const blob=await (await request(base+path(file)+'?alt=media',signal)).blob();
+ async function download(file,signal,progress){
+  const blob=await (await request(base+path(file)+'?alt=media',signal,{},progress,file.size)).blob();
   await check(file,signal);
   return unpackProject(blob)
  }
- async function upload(song,media,file,signal){
+ async function upload(song,media,file,signal,progress){
   const blob=packProject(song,media);
   const metadata={name:song.title+'.versecue',description:song.artist,
    appProperties:{projectId:song.id,editedAt:String(song.changed)}};
@@ -173,7 +202,7 @@ const drive=(()=>{
   });
   const location=init.headers.get('Location');
   if(!location||new URL(location).origin!==base)throw Error('Drive did not return a valid upload URL.');
-  await request(location,signal,{method:'PUT',body:blob})
+  await request(location,signal,{method:'PUT',body:blob},progress)
  }
  async function remove(file,signal){
   await check(file,signal);

@@ -4,7 +4,7 @@ const signal=new AbortController().signal;
 const scope='https://www.googleapis.com/auth/drive.appdata';
 const id='12345678-1234-4321-abcd-123456789abc';
 const file={name:'Song.versecue',description:'Artist',appProperties:{projectId:id},id:'f',modifiedTime:'2026-01-01T00:00:00Z',version:'1'};
-function client(handle,allowed=true,sessionStorage){
+function client(handle,allowed=true,sessionStorage,xhr){
  const google={accounts:{oauth2:{
   initTokenClient(options){
    assert.equal(options.scope,scope);
@@ -18,7 +18,7 @@ function client(handle,allowed=true,sessionStorage){
   if(url.includes('/about?'))return Response.json({user:{emailAddress:'user@example.com'}});
   return handle(new URL(url),options)
  };
- return new Function('google','window','fetch','packProject',source+';return drive')(google,{googleClientId:'test',sessionStorage},fetch,()=>new Blob(['demo']))
+ return new Function('google','window','fetch','packProject','XMLHttpRequest','unpackProject',source+';return drive')(google,{googleClientId:'test',sessionStorage},fetch,()=>new Blob(['demo']),xhr,blob=>blob.text())
 }
 test('reload restores only valid sessions and discards expired or rejected ones',async()=>{
  let data=null;
@@ -66,4 +66,43 @@ test('an upload session cannot redirect the token to a different origin',async()
  await drive.signIn(signal);
  await assert.rejects(drive.upload({id,title:'Song'},null,null,signal),/valid upload URL/);
  assert.equal(count,1)
+});
+test('project transfers report payload bytes in both directions, including unknown response length',async()=>{
+ class Transport{
+  upload={};
+  open(method){this.method=method}
+  setRequestHeader(name,value){if(name==='Authorization')this.auth=value}
+  send(body){
+   this.status=200;
+   this.response=new Blob(['demo']);
+   (this.method==='PUT'?this.upload:this).onprogress({loaded:2,lengthComputable:!!body,total:body?.size});
+   this.onload();this.onloadend()
+  }
+ }
+ const drive=client(url=>url.pathname.startsWith('/upload/')?
+  new Response(null,{headers:{Location:'https://www.googleapis.com/session'}}):
+  Response.json({version:file.version}),true,null,Transport);
+ await drive.signIn(signal);
+ const events=[],report=(...args)=>events.push(args);
+ await drive.upload({id,title:'Song'},null,null,signal,report);
+ assert.deepEqual(events,[[0,4],[2,4],[4,4]]);
+ events.length=0;
+ assert.equal(await drive.download({...file,size:'4'},signal,report),'demo');
+ assert.deepEqual(events,[[0,4],[2,4],[4,4]])
+});
+test('cancel stops the active Drive payload request',async()=>{
+ let stopped=false;
+ class Transport{
+  open(){}
+  setRequestHeader(){}
+  send(){}
+  abort(){stopped=true;this.onabort();this.onloadend()}
+ }
+ const drive=client(()=>assert.fail(),true,null,Transport);
+ await drive.signIn(signal);
+ const control=new AbortController();
+ const pending=drive.download(file,control.signal,()=>{});
+ control.abort();
+ await assert.rejects(pending,{name:'AbortError'});
+ assert.equal(stopped,true)
 });

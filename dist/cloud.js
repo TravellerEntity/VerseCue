@@ -6,7 +6,7 @@ const cloud=(()=>{
  const stamp=value=>new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
  const branded=(id,label,img,title)=>'<button id="'+id+'" class="wide outlined googleButton" title="'+title+'"><img width="20" height="20" alt="" src="google-'+img+'.png">'+label+'</button>';
  const driveButton=()=>branded('cloudProjects','Cloud projects','drive','Transfer projects with Google Drive');
- const feedback='<div id="cloudProgress" role="status" hidden><span class="morph"></span><span></span></div><div class="error" id="err" role="alert"></div>';
+ const feedback='<div id="cloudProgress" hidden><span class="morph"></span><span role="status"></span></div><div class="error" id="err" role="alert"></div>';
  function hideOverlay(afterClose){
   cancel();
   const panel=$('cloudOverlay');
@@ -34,19 +34,72 @@ const cloud=(()=>{
   x.innerHTML=icon('arrow_back');x.setAttribute('aria-label','Back');x.onclick=()=>{cancel();fn()}
  }
  function cancel(){pending?.abort();pending=null}
+ function byteLabel(n){
+  const unit=Math.min(4,Math.floor(Math.log10(Math.max(1,n))/3));
+  return (n/1000**unit).toFixed(unit?2:0)+' '+['B','KB','MB','GB','TB'][unit]
+ }
+ function transferMeter(panel,label,signal){
+  const meter=document.createElement('div');
+  meter.className='transferMeter';
+  meter.innerHTML='<canvas role="progressbar"></canvas><div><span></span><span></span></div>';
+  const canvas=meter.firstChild,ctx=canvas.getContext('2d');
+  canvas.setAttribute('aria-label',label);
+  const [left,right]=meter.lastChild.children;
+  let frame=0,last=0,target=0,shown=0;
+  function paint(now){
+   frame=0;
+   if(signal.aborted||!meter.isConnected)return;
+   const reduced=reducedMotion.matches;
+   shown=reduced?target:shown+(target-shown)*(1-Math.exp(-(last?now-last:16)/75));
+   last=now;
+   if(Math.abs(target-shown)<.0001)shown=target;
+   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio||1;
+   if(canvas.width!==Math.round(w*dpr))canvas.width=Math.round(w*dpr);
+   if(canvas.height!==Math.round(h*dpr))canvas.height=Math.round(h*dpr);
+   ctx.setTransform(dpr,0,0,dpr,0,0);
+   ctx.clearRect(0,0,w,h);
+   renderProgress(ctx,w,h,w*shown,getComputedStyle(canvas),true);
+   if(!reduced&&shown>0)frame=requestAnimationFrame(paint)
+  }
+  const observer=new ResizeObserver(schedule);
+  function schedule(){if(!frame)frame=requestAnimationFrame(paint)}
+  function stop(){
+   signal.removeEventListener('abort',stop);
+   observer.disconnect();cancelAnimationFrame(frame);meter.remove();
+   panel.firstElementChild.hidden=false
+  }
+  signal.addEventListener('abort',stop,{once:true});
+  return {stop,update(loaded,total){
+   if(signal.aborted)return;
+   if(!meter.parentNode){
+    panel.firstElementChild.hidden=true;
+    panel.append(meter);observer.observe(canvas)
+   }
+   left.textContent=byteLabel(loaded);
+   right.textContent=total?byteLabel(total):'—';
+   target=total?Math.min(1,loaded/total):0;
+   if(total)canvas.setAttribute('aria-valuenow',Math.floor(target*100));
+   canvas.setAttribute('aria-valuetext',left.textContent+' of '+right.textContent);
+   schedule()
+  }}
+ }
  async function run(label,work){
   cancel();
   const control=pending=new AbortController(),signal=control.signal;
   const progress=$('overlayProgress')||$('cloudProgress'),body=$('overlayBody')||$('cloudBody'),error=$('overlayError')||$('err'),retry=!$('overlayBody')&&$('retryCloud');
   if(retry)retry.disabled=true;
-  error.textContent='';progress.hidden=false;progress.lastElementChild.textContent=label;
+  error.textContent='';progress.hidden=false;progress.children[1].textContent=label;
   body.inert=true;
-  try{await work(signal)}
+  let meter;
+  try{await work(signal,(loaded,total)=>{
+   if(!signal.aborted)(meter??=transferMeter(progress,label,signal)).update(loaded,total)
+  })}
   catch(e){
    if(signal.aborted)return;
    if(!drive.account()&&$('cloudRows')&&!$('googleSignIn'))return settings(true,e.message);
    error.textContent=e.message||'Transfer failed. Try again.'
   }finally{
+   if(!signal.aborted)meter?.stop();
    if(control===pending){
     pending=null;progress.hidden=true;body.inert=false;
     if(retry)retry.disabled=false
@@ -171,7 +224,7 @@ const cloud=(()=>{
    if(upload?!here||here.revision!==selected.revision:!there||there.id!==selected.id||there.file.version!==selected.file.version)
      throw Error('This project changed. Refresh the list before transferring.');
     const choose=separate=>{
-     run(upload?'Uploading project…':'Downloading project…',async signal=>{
+     run(upload?'Uploading project…':'Downloading project…',async (signal,report)=>{
       if(upload){
        if(read('song:'+here.id)?.revision!==here.revision)
         throw Error('The local project changed. Refresh the list and try again.');
@@ -181,13 +234,13 @@ const cloud=(()=>{
        if(separate){song.id=crypto.randomUUID();uniqueTitle(song,remote)}
        const media=here.audio?(here.id===p.id&&p.audio===here.audio&&currentMedia||await storage('get',here.audio)):null;
        if(here.audio&&!media?.file)throw Error('Reattach the missing audio before uploading.');
-       await drive.upload(song,media,separate?null:there?.file,signal);
+       await drive.upload(song,media,separate?null:there?.file,signal,report);
        signal.throwIfAborted();
        last='Uploaded “'+song.title+'” · '+stamp(Date.now());
        toast('Uploaded “'+song.title+'” to Google Drive');
        library(false)
       }else{
-       const {song,media}=await drive.download(there.file,signal);
+       const {song,media}=await drive.download(there.file,signal,report);
        signal.throwIfAborted();
        song.id=separate?crypto.randomUUID():there.id;
        song.changed=there.changed;

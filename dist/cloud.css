@@ -40,6 +40,10 @@ html[data-theme] #cloudOverlay::backdrop{background:#05090f88;backdrop-filter:bl
 #cloudRows p{padding:18px 0;text-align:center}
 .transferAction{display:grid;justify-items:center;gap:4px;font-size:.78rem;line-height:1.2}
 #cloudProgress,#overlayProgress{display:flex;align-items:center;justify-content:center;gap:14px;padding:22px 0;color:var(--text)}
+#cloudProgress:has(.transferMeter),#overlayProgress:has(.transferMeter){flex-direction:column;gap:10px}
+.transferMeter{width:100%;font-size:.85rem;font-variant-numeric:tabular-nums;color:var(--muted)}
+.transferMeter canvas{position:static;display:block;width:100%;height:20px}
+.transferMeter div{display:flex;justify-content:space-between;margin-top:4px}
 .morph{width:34px;height:34px;background:var(--accent);border-radius:50%}
 #dialog:has(#cloudProgress:not([hidden])) #cloudBody{display:none}
 #dialog:has(#cloudProgress:not([hidden])) #retryCloud{display:none}

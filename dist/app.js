@@ -1378,17 +1378,18 @@ function waveHeight(playing,now,instant){
  waveLevel=waveStart+(target-waveStart)*t*t*(3-2*t);
  return waveLevel
 }
-function renderProgress(ctx,w,h,x,style){
+function renderProgress(ctx,w,h,x,style,transfer=false){
  const accent=style.getPropertyValue('--accent'),y=h/2;
- const thumb=Math.max(2,Math.min(w-2,x)),end=thumb-8;
+ const thumb=Math.max(2,Math.min(w-2,x)),end=transfer?Math.min(w-2,x):thumb-8;
  const playing=audioReady&&!audio.paused&&!audio.ended;
  const now=performance.now();
- const level=waveHeight(playing,now,reducedMotion.matches||!audioReady);
+ const level=transfer?1:waveHeight(playing,now,reducedMotion.matches||!audioReady);
  const phase=reducedMotion.matches?0:now/1000*2*Math.PI;
  ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=4;
- if(thumb+8<w-2){
+ const start=transfer?(x>0?x+8:2):thumb+8;
+ if(start<w-2){
   ctx.strokeStyle=style.getPropertyValue('--wave');
-  ctx.beginPath();ctx.moveTo(thumb+8,y);ctx.lineTo(w-2,y);ctx.stroke()
+  ctx.beginPath();ctx.moveTo(start,y);ctx.lineTo(w-2,y);ctx.stroke()
  }
  if(end>2){
   ctx.strokeStyle=accent;
@@ -1405,6 +1406,7 @@ function renderProgress(ctx,w,h,x,style){
  if(thumb+10<w){
   ctx.beginPath();ctx.arc(w-2,y,2,0,2*Math.PI);ctx.fill()
  }
+ if(transfer)return;
  const height=Math.min(28,h-2);
  ctx.beginPath();ctx.roundRect(thumb-2,y-height/2,4,height,2);ctx.fill()
 }
