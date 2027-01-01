@@ -216,7 +216,7 @@ function save(manual=false,modified=true,modeChanged=false){
  const stored=read('song:'+p.id);
  if(existing&&(stored?.revision!==p.revision||stored?.changed!==p.changed)){
   $('status').innerHTML=icon('warning')+'Not saved';
-  toast('Project changed elsewhere. Export a .versecue copy before reloading.');
+  toast('Project changed elsewhere. Export a .verspin copy before reloading.');
   return false
  }
  // Only an explicit switch or an imported project should write this preference.
@@ -823,7 +823,7 @@ function draw(follow=false,only=null){
   splitLayout.disconnect();
   $('status').textContent='';
   $('artist').textContent='';
-  list.innerHTML='<div class="startSong"><div class="startIcon">'+icon('music_note')+'</div><h2>Create a new project</h2><p>Open an audio file or enter a song title to start syncing lyrics.</p>'+primary('createSong','New project','add')+'</div>';
+  list.innerHTML='<div class="startSong"><div class="startIcon">'+icon('music_note')+'</div><h2>Verspin</h2><p>Sync lyrics to music by line or word. Projects stay on this device unless you export them or back them up to Google Drive.</p>'+primary('createSong','New project','add')+'<small><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Use</a></small></div>';
   click('createSong',()=>songForm());
   rebuildCues();
   return
@@ -1310,7 +1310,7 @@ function chooseProject(){
    while(exists(song.title,song.artist))song.title=base+' ('+(n++)+')';
    activate(song,media);
    if(!stored)toast('Audio storage full. Keep your project file to reload the recording.')
-  }catch{if(button.isConnected)message('Could not open this file. Choose a valid .versecue project.')}
+  }catch{if(button.isConnected)message('Could not open this file. Choose a valid Verspin project file.')}
   finally{button.disabled=false}
  };
  picker.click()
@@ -1318,12 +1318,12 @@ function chooseProject(){
 function exportMenu(){
  const formats=[['lrc','LRC · Line timestamps'],['srt','SRT · Subtitles'],['ttml','TTML · Timed text'],['lyricsfile','Lyricsfile · YAML'],['vtt','WebVTT · Subtitles'],['txt','TXT · Plain text']];
  if(wordMode())formats.unshift(['enhanced','Enhanced LRC · Word timestamps']);
- modal('Export','<p>'+esc(p.title)+' · '+p.lines.length+' lines</p><h3>VerseCue project</h3><p>Use this to back up an editable copy of the current project outside this browser in a file on your device. Restore it on any device with the "Upload project" button in the Load Project menu. Includes all lyrics and timing, plus any attached audio and artwork. Downloading unfinished projects is supported.</p>'+
- button('projectDownload','Download .versecue','download','wide outlined')+
+ modal('Export','<p>'+esc(p.title)+' · '+p.lines.length+' lines</p><h3>Verspin project</h3><p>Use this to back up an editable copy of the current project outside this browser in a file on your device. Restore it on any device with the "Upload project" button in the Load Project menu. Includes all lyrics and timing, plus any attached audio and artwork. Downloading unfinished projects is supported.</p>'+
+ button('projectDownload','Download .verspin','download','wide outlined')+
  (p.lines.length?'<hr><h3>Lyrics</h3><label for="format">File format</label><div class="formatPicker"><select id="format">'+formats.map(([v,k])=>'<option value="'+v+'">'+k+'</option>').join('')+'</select>'+icon('keyboard_arrow_down')+'</div><p id="formatNote" style="margin-top:15px"></p>'+actions(primary('getFile','Download','download')):'<div id="err" class="error" role="alert"></div>'));
  click('projectDownload',()=>{
   if(p.audio&&!currentMedia)return message('Reattach the missing audio or detach it before exporting.');
-  downloadBlob(packProject({...p,pos:position()},p.demo?null:currentMedia),'versecue')
+  downloadBlob(packProject({...p,pos:position()},p.demo?null:currentMedia),'verspin')
  });
  if(!p.lines.length)return;
  $('format').onchange=()=>{
@@ -1873,7 +1873,7 @@ function help(overAppearance=false){
 
   <h3>5. Export your lyrics</h3>
   <p>Tap <strong>Export</strong>. Under <strong>Lyrics</strong>, choose <strong>LRC</strong> for line timing or <strong>Enhanced LRC</strong> for word timing. Tap <strong>Download</strong>.</p>
-  <p>You can also download an editable copy of the current project to transfer or back up your work by tapping <strong>Download .versecue</strong> in the Export dialog.</p>
+  <p>You can also download an editable copy of the current project to transfer or back up your work by tapping <strong>Download .verspin</strong> in the Export dialog.</p>
 
   <h3>Sing along in <strong>${modeLabel('View mode')}</strong></h3>
   <p>Ready to enjoy the song? Tap the pencil beside <strong>Export</strong> to hide the editing controls. Press <strong>Play</strong> and follow the lyrics as you sing along. Tap the headphones to return to <strong>${modeLabel('Edit mode')}</strong>.</p>
@@ -1893,7 +1893,7 @@ function help(overAppearance=false){
 
   <hr style="margin-block:20px">
   <h3 id="appearanceGuide">Appearance</h3>
-  <p>Open <strong>Appearance</strong> in the menu to change how VerseCue looks.</p>
+  <p>Open <strong>Appearance</strong> in the menu to change how Verspin looks.</p>
   <p><strong>Light</strong> uses a pale background, <strong>Dark</strong> uses dark gray, and <strong>Midnight</strong> uses pure black. <strong>Follow system</strong> matches your device’s light or dark setting. On some phones, dark mode uses Midnight.</p>
   <p><strong>Gradient highlight</strong> sweeps across the lyrics as you sing. <strong>Block highlight</strong> lights up each line or word all at once.</p>
   <p><strong>Show word split markers</strong> adds a thin line wherever you split a word in <strong>${modeLabel('Edit mode')}</strong>. Turn it off to hide the lines and keep your splits.</p>
@@ -2019,7 +2019,7 @@ function publishTrack(){
   {src:'media-cover.png',type:'image/png',sizes:'576x576'};
  try{
   session.metadata=new MediaMetadata({
-   title:p.title,artist:p.artist?.trim()||currentMedia.artist?.trim()||'From VerseCue',
+   title:p.title,artist:p.artist?.trim()||currentMedia.artist?.trim()||'From Verspin',
    album:currentMedia.album||'',artwork:[cover]
   })
  }catch{}

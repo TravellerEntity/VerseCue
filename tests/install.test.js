@@ -41,6 +41,9 @@ test('early tap shows instructions, then native install becomes available',async
 });
 test('manifest declares standalone launch and correctly sized opaque pngs',()=>{
  const m=JSON.parse(read('manifest.webmanifest'));
+ assert.equal(m.name,'Verspin');assert.equal(m.short_name,'Verspin');
+ const root='https://verspin.app/';
+ for(const path of [m.id,m.scope,m.start_url])assert.equal(new URL(path,root).href.split('?')[0],root);
  assert.equal(m.display,'standalone');
  for(const purpose of ['any','maskable'])for(const size of [192,512]){
   const entry=m.icons.find(i=>i.purpose===purpose&&i.sizes===size+'x'+size);

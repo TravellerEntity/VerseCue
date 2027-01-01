@@ -9,7 +9,7 @@ test('OS metadata, cover, position, five-second skips and cleanup',()=>{
   p:{title:'Test'},currentMedia:{},audioReady:true,position:()=>40000,playAudio(){},seek:t=>ctx.jump=t};
  vm.runInNewContext(src.slice(src.indexOf('const session=navigator.mediaSession'),src.indexOf("window.addEventListener('pagehide'")),ctx);
  ctx.publishTrack();
- assert.equal(session.metadata.artist,'From VerseCue');
+ assert.equal(session.metadata.artist,'From Verspin');
  assert.equal(session.metadata.artwork[0].src,'media-cover.png');
  ctx.p.artist='Artist';ctx.currentMedia={album:'Album',art:{type:'image/png'}};ctx.artURL='blob:test';
  ctx.publishTrack();

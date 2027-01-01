@@ -99,7 +99,7 @@ const drive=(()=>{
   });
   signal.throwIfAborted();
   if(!response.access_token||!google.accounts.oauth2.hasGrantedAllScopes(response,scope))
-   throw Error('Allow access to VerseCue’s private Drive folder to continue.');
+   throw Error('Allow access to Verspin’s private Drive folder to continue.');
   const auth={clientId:window.googleClientId,token:response.access_token,until:Date.now()+response.expires_in*1000-30000};
   session=auth;
   try{

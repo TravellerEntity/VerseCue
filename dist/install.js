@@ -24,8 +24,8 @@
  standalone.addEventListener?.('change',()=>{if(installed())dismiss()});
  function instructions(){
   const content=ios?'Open this page in Safari, tap Share, then choose Add to Home Screen. Turn on Open as Web App if shown.':
-   'Open the browser menu and choose Add to Home screen or Install app if available. If neither appears, try opening VerseCue in Chrome.';
-  modal('Install VerseCue','<p id="installInstructions">'+content+'</p><div class="buttons">'+button('cancel','Close')+primary('installReady','Install')+'</div>');
+   'Open the browser menu and choose Add to Home screen or Install app if available. If neither appears, try opening Verspin in Chrome.';
+  modal('Install Verspin','<p id="installInstructions">'+content+'</p><div class="buttons">'+button('cancel','Close')+primary('installReady','Install')+'</div>');
   $('installReady').hidden=!deferred;
   $('installReady').onclick=requestInstall
  }

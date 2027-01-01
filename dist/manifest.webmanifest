@@ -1,7 +1,7 @@
 {
-  "id": "/VerseCue/",
-  "name": "VerseCue",
-  "short_name": "VerseCue",
+  "id": "/",
+  "name": "Verspin",
+  "short_name": "Verspin",
   "description": "Sync lyrics to local audio by line, word or syllable.",
   "start_url": "./?launch=pwa-v2",
   "scope": "./",

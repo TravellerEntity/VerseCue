@@ -1,4 +1,5 @@
 // Versioned JSON header followed by the original media bytes, without base64 expansion.
+// Preserve the version 1 identifier for existing downloads and Drive backups.
 function packProject(song,media){
  const {title,artist,mode,lines,cur,pos,draft,demo}=song;
  const file=media?.file,art=media?.art;
@@ -10,7 +11,7 @@ function packProject(song,media){
  return new Blob([header,json,file||'',art||''],{type:'application/octet-stream'})
 }
 async function unpackProject(blob){
- function check(ok){if(!ok)throw Error('Invalid VerseCue project')}
+ function check(ok){if(!ok)throw Error('Invalid Verspin project')}
  const integer=n=>Number.isSafeInteger(n)&&n>=0;
  const size=new DataView(await blob.slice(0,4).arrayBuffer()).getUint32(0);
  const offset=4+size;

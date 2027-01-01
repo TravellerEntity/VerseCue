@@ -64,7 +64,7 @@ const cloud=(()=>{
   cancel();
   const account=drive.account();
   const info=account?esc(last||'Ready for manual transfers'):'Sign in to transfer projects';
-  overLibrary('Cloud sync','<p>Manually back up projects, including audio and artwork, or download them on another device. Only VerseCue can open its private Google Drive folder. Changes don’t sync automatically.</p>'+
+  overLibrary('Cloud sync','<p>Manually back up projects, including audio and artwork, or download them on another device. Only Verspin can open its private Google Drive folder. Changes don’t sync automatically.</p>'+
    '<div class="cloudStatus" role="status">'+icon(account?'check_circle':'cloud')+'<div><strong>'+esc(account||'Signed out')+'</strong><p>'+info+'</p></div></div>'+
    feedback+'<div id="cloudBody">'+(account?driveButton()+button('signOut','Sign out','','wide'):branded('googleSignIn','Sign in with Google','g','Sign in with Google'))+'</div>');
   if(fromLoad)back($('cloudRows')?hideOverlay:account?()=>library():savedSongs);
@@ -224,7 +224,7 @@ const cloud=(()=>{
   const stored=read('song:'+song.id);
   if((previous?(!stored||stored.revision!==previous.revision||stored.changed!==previous.changed):stored||projects[song.id])||
    (p.id===song.id&&p.revision!==stored?.revision))
-   throw Error('The local copy changed. Reload VerseCue and try again.');
+   throw Error('The local copy changed. Reload Verspin and try again.');
   song.revision=crypto.randomUUID();
   const {viewOnly,...data}=song;
   if(!write('song:'+song.id,localRecord(data)))throw Error('Could not save this project. Check browser storage.');

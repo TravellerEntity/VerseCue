@@ -2,7 +2,7 @@
 const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('node:assert/strict');
 async function main(browser){
  const files=[],errors=[];
- const site='https://example.test/VerseCue/';
+ const site='https://example.test/';
  async function device(width,context){
   context??=await browser.newContext({viewport:{width,height:780},reducedMotion:'reduce',...(width===360?{userAgent:'Android Mobile'}:{})});
   const page=await context.newPage();
@@ -19,7 +19,7 @@ async function main(browser){
      const stale=width===360&&!refreshed;
      return route.fulfill({contentType:'application/javascript',body:stale?"const googleClientId='';":"window.googleClientId='mock';"})
     }
-    const file='dist/'+(path.split('/').pop()||'index.html');
+    const file='dist/'+(path.slice(1)||'index.html');
     return fs.existsSync(file)?route.fulfill({path:file}):route.abort()
    }
    if(u.hostname==='accounts.google.com')return route.fulfill({contentType:'application/javascript',body:
