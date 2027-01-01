@@ -53,12 +53,14 @@ const cloud=(()=>{
    }
   }
  }
- function open(){
+ async function open(){
+  await drive.restore();
   if(drive.account())return library();
   modal('Sign in to use cloud projects','<p>Sign in with Google to upload or download projects. Open Cloud sync to sign in?</p>'+actions(primary('signIn','Sign in')));
   click('cancel',savedSongs);click('x',savedSongs);click('signIn',()=>settings(true))
  }
- function settings(fromLoad=false,notice=''){
+ async function settings(fromLoad=false,notice=''){
+  await drive.restore();
   cancel();
   const account=drive.account();
   const info=account?esc(last||'Ready for manual transfers'):'Sign in to transfer projects';

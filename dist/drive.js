@@ -1,27 +1,70 @@
 'use strict';
-// Keep short-lived authorization within this tab, including across reloads.
+// Browser tabs use session storage. Installed windows can outlive a tab session.
 const drive=(()=>{
  const scope='https://www.googleapis.com/auth/drive.appdata';
  const base='https://www.googleapis.com',files='/drive/v3/files';
  const fields='id,name,description,appProperties,modifiedTime,version';
  const sessionKey='vc:drive:session';
- let session,library;
+ const installed=window.navigator?.standalone===true||window.matchMedia?.('(display-mode: standalone)').matches;
+ const appKey='vc:drive:installed';
+ let session,library,restoring;
+ function valid(saved){
+  return saved&&saved.clientId===window.googleClientId&&saved.clientId&&
+   typeof saved.account==='string'&&saved.account&&typeof saved.token==='string'&&saved.token&&
+   Number.isFinite(saved.until)&&saved.until>Date.now()
+ }
+ function clearInstalled(){
+  try{window.localStorage.removeItem(appKey)}catch{}
+  storage('delete',appKey).catch(()=>{})
+ }
  function signOut(){
   session=null;
   try{window.sessionStorage.removeItem(sessionKey)}catch{}
+  if(installed)clearInstalled()
  }
- try{
+ async function remember(auth){
+  const data=JSON.stringify(auth);
+  if(installed)try{
+   // Keep the non-exportable key in IndexedDB and only ciphertext in localStorage.
+   const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+   const iv=crypto.getRandomValues(new Uint8Array(12));
+   const bytes=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(data));
+   if(session!==auth)return;
+   await storage('put',appKey,key);
+   if(session!==auth)return;
+   window.localStorage.setItem(appKey,JSON.stringify({iv:[...iv],bytes:[...new Uint8Array(bytes)]}));
+   window.sessionStorage.removeItem(sessionKey);
+   return
+  }catch{} // Restricted storage can still allow a tab-only session.
+  try{window.sessionStorage.setItem(sessionKey,data)}catch{}
+ }
+ async function restoreInstalled(){
+  try{
+   const saved=JSON.parse(window.localStorage.getItem(appKey));
+   if(!saved)return;
+   if(!window.googleClientId)try{await loadClientId()}catch{return}
+   const key=await storage('get',appKey);
+   const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(saved.iv)},key,new Uint8Array(saved.bytes));
+   const auth=JSON.parse(new TextDecoder().decode(data));
+   if(valid(auth))session=auth;
+   else clearInstalled()
+  }catch{clearInstalled()}
+ }
+ function restore(){
+  if(!installed)return;
+  return restoring??=session?remember(session):restoreInstalled()
+ }
+ if(window.googleClientId)try{
   const saved=JSON.parse(window.sessionStorage.getItem(sessionKey));
-  if(saved&&saved.clientId===window.googleClientId&&saved.clientId&&
-   typeof saved.account==='string'&&saved.account&&typeof saved.token==='string'&&saved.token&&
-   Number.isFinite(saved.until)&&saved.until>Date.now())session=saved;
-  else if(saved)signOut()
- }catch{signOut()}
+  if(valid(saved))session=saved;
+  else if(saved)window.sessionStorage.removeItem(sessionKey)
+ }catch{}
  function account(){
   if(session&&Date.now()>=session.until)signOut();
   return session?.account
  }
- async function prepare(){
+ if(installed)window.addEventListener('DOMContentLoaded',restore,{once:true});
+ async function loadClientId(){
   // An installed window may still have the original empty configuration.
   if(!window.googleClientId){
    await new Promise((resolve,reject)=>{
@@ -33,7 +76,10 @@ const drive=(()=>{
    });
    if(!window.googleClientId)throw Error('Google sign-in isn’t configured for this site yet.')
   }
-  if(window.google?.accounts?.oauth2)return Promise.resolve();
+ }
+ async function prepare(){
+  await loadClientId();
+  if(window.google?.accounts?.oauth2)return;
   if(!library)library=new Promise((resolve,reject)=>{
    const script=document.createElement('script');
    script.src='https://accounts.google.com/gsi/client';
@@ -60,7 +106,7 @@ const drive=(()=>{
    const {user}=await json('/drive/v3/about',{fields:'user(displayName,emailAddress)'},signal);
    signal.throwIfAborted();
    auth.account=user.emailAddress||user.displayName||'Google Drive';
-   if(session===auth)try{window.sessionStorage.setItem(sessionKey,JSON.stringify(auth))}catch{}
+   if(session===auth)await remember(auth)
   }catch(e){if(session===auth)signOut();throw e}
  }
  async function request(url,signal,options={}){
@@ -133,5 +179,5 @@ const drive=(()=>{
   await check(file,signal);
   await request(base+path(file),signal,{method:'DELETE'})
  }
- return {prepare,signIn,signOut,account,list,download,upload,remove}
+ return {prepare,restore,signIn,signOut,account,list,download,upload,remove}
 })();

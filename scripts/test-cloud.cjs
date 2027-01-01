@@ -3,8 +3,9 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
 async function main(browser){
  const files=[],errors=[];
  const site='https://example.test/VerseCue/';
- async function device(width){
-  const page=await browser.newPage({viewport:{width,height:780},reducedMotion:'reduce',...(width===360?{userAgent:'Android Mobile'}:{})});
+ async function device(width,context){
+  context??=await browser.newContext({viewport:{width,height:780},reducedMotion:'reduce',...(width===360?{userAgent:'Android Mobile'}:{})});
+  const page=await context.newPage();
   page.setDefaultTimeout(4000);
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
   let uploading,delayDownload=false,refreshed=false;
@@ -173,6 +174,15 @@ async function main(browser){
  await b.page.getByText('No matching projects.').waitFor();
  assert.equal(files.length,1);assert.equal(files[0].appProperties.projectId,id);
  assert.deepEqual(await records(b.page),local);
+ const phone=b.page.context();
+ assert.equal(await b.page.evaluate(()=>sessionStorage.getItem('vc:drive:session')),null);
+ await b.page.close();
+ const reopened=await device(360,phone);
+ await reopened.load();await reopened.page.waitForSelector('#cloudDelete0');
+ await reopened.click('cloudSettings');await reopened.click('signOut');
+ await reopened.page.waitForSelector('#googleSignIn');await reopened.page.close();
+ const signedOut=await device(360,phone);
+ await signedOut.load();await signedOut.heading('Sign in to use cloud projects');
  await a.click('x');await a.heading('Load project');
  await a.click('x');await a.page.reload();await a.click('menu');await a.click('drawerCloud');await a.click('signOut');
  await a.page.reload();await a.click('menu');await a.click('drawerCloud');
