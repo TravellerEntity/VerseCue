@@ -1924,20 +1924,21 @@ drawer.addEventListener('cancel',e=>{
 let removingStep=false;
 function syncDialogHistory(){
  if(removingStep)return;
- const depth=helpOverlay.open&&!helpOverlay.inert?2:(dlg.open&&!dlg.inert)||(drawer.open&&!drawer.inert)?1:0;
+ const depth=$('cloudOverlay').open||helpOverlay.open&&!helpOverlay.inert?2:(dlg.open&&!dlg.inert)||(drawer.open&&!drawer.inert)?1:0;
  const current=Number(history.state?.verseCueDialog)||0;
  if(depth>current){
   history.pushState({verseCueDialog:depth},'')
  }else if(depth<current){
   removingStep=true;
-  history.back()
+  history.go(depth-current)
  }
 }
 const dialogHistory=new MutationObserver(syncDialogHistory);
-for(const panel of [dlg,drawer,helpOverlay])dialogHistory.observe(panel,{attributeFilter:['open','inert']});
+for(const panel of [dlg,drawer,helpOverlay,$('cloudOverlay')])dialogHistory.observe(panel,{attributeFilter:['open','inert']});
 window.addEventListener('popstate',event=>{
  const cleanup=removingStep;
  removingStep=false;
+ if(!cleanup&&$('cloudOverlay').open&&event.state?.verseCueDialog!==2)cloud.cancel();
  if(!cleanup&&helpOverlay.open&&!helpOverlay.inert&&event.state?.verseCueDialog!==2)closeHelp();
  if(!cleanup&&!event.state?.verseCueDialog){
   if(dlg.open&&!dlg.inert)closeDialog();

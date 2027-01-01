@@ -4,7 +4,7 @@ async function main(browser){
  const files=[],errors=[];
  const site='https://example.test/VerseCue/';
  async function device(width){
-  const page=await browser.newPage({viewport:{width,height:780},reducedMotion:'reduce'});
+  const page=await browser.newPage({viewport:{width,height:780},reducedMotion:'reduce',...(width===360?{userAgent:'Android Mobile'}:{})});
   page.setDefaultTimeout(4000);
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
   let uploading,delayDownload=false,refreshed=false;
@@ -86,9 +86,13 @@ async function main(browser){
  await a.click('replace');await a.page.getByText(/Drive copy changed/).waitFor();
  assert.equal(files[0].version,'2');
  await a.click('cancel');await a.click('transfer0');await a.click('replace');
+ await a.page.waitForSelector('#cloudOverlay',{state:'hidden'});
  await a.page.waitForSelector('#cloudRows .also');assert.equal(files[0].version,'3');
  const b=await device(360);
- await b.login();await b.click('cloudSettings');await b.heading('Cloud sync');await b.click('x');
+ await b.login();
+ assert.deepEqual(await b.page.locator('#dialog').boundingBox(),{x:0,y:0,width:360,height:780});
+ await b.click('cloudSettings');await b.heading('Cloud sync');
+ assert.equal(await b.page.locator('dialog[open]').count(),2);await b.click('cloudClose');
  b.delay(true);await b.click('transfer0');
  await b.page.getByText('Downloading project…').waitFor();await b.click('x');
  await b.heading('Load project');await b.page.waitForTimeout(400);
@@ -118,11 +122,15 @@ async function main(browser){
  const [left,right]=await pair.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
  assert.equal(right.x-left.right,3);assert.equal(left.y,right.y);assert.ok(right.right<=360);
  await b.click('cloudDelete0');await b.heading('Delete cloud project?');
+ await b.page.keyboard.press('Escape');await b.page.waitForSelector('#cloudOverlay',{state:'hidden'});
+ await b.click('cloudDelete0');await b.page.goBack();await b.page.waitForSelector('#cloudOverlay',{state:'hidden'});
+ assert.equal(await b.page.inputValue('#cloudQuery'),'(2)');
+ await b.click('cloudDelete0');
  await b.click('cancel');await b.page.waitForSelector('#cloudDelete0');
  assert.equal(files.length,2);
  await b.click('cloudDelete0');files[1].version='9';await b.click('confirmCloudDelete');
  await b.page.getByText(/Drive copy changed/).waitFor();assert.equal(files.length,2);
- await b.click('cancel');await b.click('cloudDelete0');await b.click('confirmCloudDelete');
+ await b.click('cancel');await b.click('retryCloud');await b.click('cloudDelete0');await b.click('confirmCloudDelete');
  await b.page.getByText('No matching projects.').waitFor();
  assert.equal(files.length,1);assert.equal(files[0].appProperties.projectId,id);
  assert.deepEqual(await records(b.page),local);

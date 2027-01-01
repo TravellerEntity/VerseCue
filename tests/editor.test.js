@@ -339,6 +339,8 @@ test('Back closes Help over Appearance before leaving the settings',()=>{
  const dlg={open:true},drawer={},helpOverlay={},states=[null],window={addEventListener(_,fn){this.back=fn}};
  const history={get state(){return states.at(-1)},pushState(s){states.push(s)},back(){states.pop();window.back({state:this.state})}};
  const sync=new Function('window','history','dlg','drawer','helpOverlay',`
+  const $=()=>({});
+  history.go=()=>history.back();
   const MutationObserver=class{observe(){}},closeHelp=()=>helpOverlay.open=false,closeDialog=()=>dlg.open=false;
  `+section('let removingStep','window.addEventListener(\'pageshow\'')+'return syncDialogHistory')(window,history,dlg,drawer,helpOverlay);
  sync();helpOverlay.open=true;sync();

@@ -7,22 +7,39 @@ const cloud=(()=>{
  const branded=(id,label,img,title)=>'<button id="'+id+'" class="wide outlined googleButton" title="'+title+'"><img width="20" height="20" alt="" src="google-'+img+'.png">'+label+'</button>';
  const driveButton=()=>branded('cloudProjects','Cloud projects','drive','Transfer projects with Google Drive');
  const feedback='<div id="cloudProgress" role="status" hidden><span class="morph"></span><span></span></div><div class="error" id="err" role="alert"></div>';
+ function hideOverlay(){
+  cancel();
+  const panel=$('cloudOverlay');
+  if(panel.open){panel.close();panel.replaceChildren()}
+ }
+ function overLibrary(title,html){
+  if(!$('cloudRows'))return modal(title,html);
+  const panel=$('cloudOverlay');
+  // Keep the original list mounted, including its scroll position and filters.
+  const progress=$('cloudProgress');
+  progress.hidden=true;$('cloudBody').inert=false;$('retryCloud').disabled=false;
+  panel.innerHTML='<div class="panelrow"><h2 id="cloudHeading">'+esc(title)+'</h2><button id="cloudClose" aria-label="Close">'+icon('close')+'</button></div>'+
+   html.replace('id="cloudProgress"','id="overlayProgress"').replace('id="cloudBody"','id="overlayBody"').replace('id="err"','id="overlayError"');
+  click('cloudClose',hideOverlay);
+  panel.oncancel=e=>{e.preventDefault();hideOverlay()};
+  if(!panel.open)panel.showModal()
+ }
  function back(fn){
-  const x=$('x');
+  const x=$('cloudClose')||$('x');
   x.innerHTML=icon('arrow_back');x.setAttribute('aria-label','Back');x.onclick=()=>{cancel();fn()}
  }
  function cancel(){pending?.abort();pending=null}
  async function run(label,work){
   cancel();
   const control=pending=new AbortController(),signal=control.signal;
-  const progress=$('cloudProgress'),body=$('cloudBody'),error=$('err'),retry=$('retryCloud');
+  const progress=$('overlayProgress')||$('cloudProgress'),body=$('overlayBody')||$('cloudBody'),error=$('overlayError')||$('err'),retry=!$('overlayBody')&&$('retryCloud');
   if(retry)retry.disabled=true;
   error.textContent='';progress.hidden=false;progress.lastElementChild.textContent=label;
   body.inert=true;
   try{await work(signal)}
   catch(e){
    if(signal.aborted)return;
-   if(!drive.account()&&($('cloudRows')||$('replace')||$('confirmCloudDelete')))return settings(true,e.message);
+   if(!drive.account()&&$('cloudRows')&&!$('googleSignIn'))return settings(true,e.message);
    error.textContent=e.message||'Transfer failed. Try again.'
   }finally{
    if(control===pending){
@@ -40,14 +57,14 @@ const cloud=(()=>{
   cancel();
   const account=drive.account();
   const info=account?esc(last||'Ready for manual transfers'):'Sign in to transfer projects';
-  modal('Cloud sync','<p>Manually back up projects, including audio and artwork, or download them on another device. Only VerseCue can open its private Google Drive folder. Changes don’t sync automatically.</p>'+
+  overLibrary('Cloud sync','<p>Manually back up projects, including audio and artwork, or download them on another device. Only VerseCue can open its private Google Drive folder. Changes don’t sync automatically.</p>'+
    '<div class="cloudStatus" role="status">'+icon(account?'check_circle':'cloud')+'<div><strong>'+esc(account||'Signed out')+'</strong><p>'+info+'</p></div></div>'+
    feedback+'<div id="cloudBody">'+(account?driveButton()+button('signOut','Sign out','','wide'):branded('googleSignIn','Sign in with Google','g','Sign in with Google'))+'</div>');
-  if(fromLoad)back(account?()=>library():savedSongs);
-  $('err').textContent=notice;
+  if(fromLoad)back($('cloudRows')?hideOverlay:account?()=>library():savedSongs);
+  ($('overlayError')||$('err')).textContent=notice;
   if(account){
-   click('signOut',()=>{drive.signOut();last='';settings(fromLoad)});
-   click('cloudProjects',()=>library());
+   click('signOut',()=>{drive.signOut();last='';hideOverlay();if($('cloudRows'))savedSongs();settings(fromLoad)});
+   click('cloudProjects',$('cloudRows')?hideOverlay:()=>library());
    return
   }
   const sign=$('googleSignIn');
@@ -74,15 +91,15 @@ const cloud=(()=>{
  }
  function conflict(local,remote,upload,choose,returnToList){
   const detail=(where,s)=>'<div class="copyInfo"><small>'+where+'</small><strong>'+esc(s.title)+'</strong><p>Updated '+stamp(s.changed)+'</p></div>';
-  modal('Project already exists','<p>These projects have the same ID. Replacing the '+(upload?'Drive':'local')+' copy will overwrite it, including its audio.</p>'+
+  overLibrary('Project already exists','<p>These projects have the same ID. Replacing the '+(upload?'Drive':'local')+' copy will overwrite it, including its audio.</p>'+
    detail('This device',local)+detail('Google Drive',remote)+feedback+
    '<div id="cloudBody">'+button('separate',upload?'Upload as separate project':'Import as separate project','','outlined wide')+
    '<div class="buttons">'+button('cancel','Cancel')+primary('replace',upload?'Replace in Drive':'Replace local','',true)+'</div></div>');
-  click('cancel',returnToList);click('x',returnToList);
+  click('cancel',returnToList);
   click('separate',()=>choose(true));click('replace',()=>choose(false))
  }
  function library(upload=false,query=''){
-  cancel();
+  hideOverlay();
   if(!drive.account())return settings(true);
   modal('Cloud projects','<div id="cloudBody"><div class="segment" role="group" aria-label="Project location">'+
    button('driveTab','Google Drive')+button('localTab','This device')+'</div>'+
@@ -118,10 +135,10 @@ const cloud=(()=>{
   }
   function confirmDelete(song){
    if(!drive.account())return settings(true);
-   modal('Delete cloud project?','<p>Permanently delete “'+esc(song.title)+'”, its lyrics, timings and saved audio from Google Drive? This cannot be undone.</p>'+
+   overLibrary('Delete cloud project?','<p>Permanently delete “'+esc(song.title)+'”, its lyrics, timings and saved audio from Google Drive? This cannot be undone.</p>'+
     '<p>Local copies will stay on your devices.</p>'+feedback+
     '<div id="cloudBody" class="buttons">'+button('cancel','Cancel')+primary('confirmCloudDelete','Delete','',true)+'</div>');
-   click('cancel',reload);click('x',reload);
+   click('cancel',hideOverlay);
    click('confirmCloudDelete',()=>run('Deleting Drive copy…',async signal=>{
     await drive.remove(song.file,signal);
     signal.throwIfAborted();
@@ -168,7 +185,7 @@ const cloud=(()=>{
       }
      })
     };
-    if(here&&there)conflict(here,there,upload,choose,reload);
+    if(here&&there)conflict(here,there,upload,choose,hideOverlay);
     else choose(false)
    })
   }
@@ -203,5 +220,5 @@ const cloud=(()=>{
   activate(song,media);
   if(previous?.audio!==song.audio)releaseAudio(previous?.audio)
  }
- return {driveButton,open,settings,cancel}
+ return {driveButton,open,settings,cancel:hideOverlay}
 })();

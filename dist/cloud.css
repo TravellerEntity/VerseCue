@@ -1,6 +1,17 @@
 @property --google-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
 @keyframes googleOrbit{to{--google-angle:360deg}}
-#dialog button.googleButton{position:relative;background:var(--panel);gap:12px}
+dialog button.googleButton{position:relative;background:var(--panel);gap:12px}
+html[data-phone=true] #dialog:has(#cloudRows){
+ inset:0;margin:0;width:100%;height:100dvh;max-width:none;max-height:none;
+ border:0;border-radius:0;
+ padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))
+}
+html[data-phone=true] #dialog[open]:has(#cloudRows){display:flex;flex-direction:column}
+html[data-phone=true] #cloudBody:has(#cloudRows){display:flex;flex-direction:column;flex:1;min-height:170px}
+html[data-phone=true] #cloudRows{max-height:none;flex:1}
+html[data-phone=true] #cloudBody:has(#cloudRows)>:not(#cloudRows){flex-shrink:0}
+html[data-theme] #cloudOverlay::backdrop{background:#05090f88;backdrop-filter:blur(3px)}
+#cloudOverlay:has(#overlayProgress:not([hidden])) #overlayBody{display:none}
 .googleButton::after{
  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
  background:conic-gradient(from var(--google-angle),#4285f4,#ea4335,#fbbc05,#34a853,#4285f4);
@@ -26,7 +37,7 @@
 #cloudRows .choice+.choice{border-top:1px solid var(--border)}
 #cloudRows p{padding:18px 0;text-align:center}
 .transferAction{display:grid;justify-items:center;gap:4px;font-size:.78rem}
-#cloudProgress{display:flex;align-items:center;justify-content:center;gap:14px;padding:22px 0;color:var(--text)}
+#cloudProgress,#overlayProgress{display:flex;align-items:center;justify-content:center;gap:14px;padding:22px 0;color:var(--text)}
 .morph{width:34px;height:34px;background:var(--accent);border-radius:50%}
 #dialog:has(#cloudProgress:not([hidden])) #cloudBody{display:none}
 #dialog:has(#cloudProgress:not([hidden])) #retryCloud{display:none}
