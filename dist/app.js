@@ -65,11 +65,11 @@ function closePop(){
  pop.inert=true;pop.hidden=true;
  if(pop.anchor===$('song'))$('song').setAttribute('aria-expanded','false')
 }
-function closeDialog(){dismissPanel(dlg);closePop()}
-function dismissPanel(panel){
+function closeDialog(){cloud.cancel();dismissPanel(dlg);closePop()}
+function dismissPanel(panel,afterClose){
  if(!panel.open||panel.inert)return;
  const motion=panel.getAnimations?.({subtree:true}).filter(a=>a.animationName?.startsWith('panel'))||[];
- if(!motion.length){panel.close();return}
+ if(!motion.length){panel.close();afterClose?.();return}
  panel.inert=true;
  const token=panel.dismissal={};
  const time=motion.find(a=>a.animationName!=='panelGroup')?.currentTime||0;
@@ -83,6 +83,7 @@ function dismissPanel(panel){
   panel.close();
   panel.inert=false;
   delete panel.dismissal
+  afterClose?.()
  })
 }
 function showPanel(panel){
@@ -221,11 +222,34 @@ function save(manual=false,modified=true,modeChanged=false){
  // Only an explicit switch or an imported project should write this preference.
  // A background tab saving playback position may still have the old mode.
  const {viewOnly,...song}=p;
- song.changed=Date.now();
- song.revision=crypto.randomUUID();
+ const record=localRecord(song);
+ // A full save can also come from Ctrl+S, undo or a cursor-only timing step.
+ // Compare the persisted content, ignoring playback and editor preferences.
+ const edited=!stored||projectContent(record)!==projectContent(stored);
+ record.changed=edited?Date.now():stored.changed;
+ record.revision=crypto.randomUUID();
  const storeMode=modeChanged||(!existing&&viewOnly);
  projects[p.id]=p;
- const packed=p.lines.map(l=>{
+ const saved=write('song:'+p.id,record);
+ if(saved){p.revision=record.revision;p.changed=record.changed}
+ const ok=saved&&write('current',p.id)&&
+  (!storeMode||write('viewOnly:'+p.id,!!viewOnly));
+ $('status').innerHTML=ok?icon('check_circle')+'Saved locally':icon('warning')+'Save failed';
+ if(!ok)toast('Browser storage is unavailable or full. Export a backup.');
+ else if(manual)toast('Saved “'+p.title+'” in this browser');
+ return ok
+}
+function projectContent({pos,cur,viewOnly,revision,changed,...content}){
+ // Old records omit join flags. Match the whitespace inference in line().
+ for(const [,,,words] of content.lines){
+  if(words)words.forEach((w,j)=>{
+   w[3]??=j>0&&!/\s$/.test(words[j-1][0])&&!/^\s/.test(w[0])
+  })
+ }
+ return JSON.stringify(content)
+}
+function localRecord(song){
+ const packed=song.lines.map(l=>{
   const data=[l.text,l.t,l.end];
   // A Line project can still have a complete Word track. Only omit redundant data.
   if(song.mode==='word'||l.words.some((w,j)=>w.joined||w.bg||w.end!=null||
@@ -240,14 +264,7 @@ function save(manual=false,modified=true,modeChanged=false){
   if(l.manualEnd!=null)data[4]=l.manualEnd;
   return data
  });
- const saved=write('song:'+p.id,{...song,lines:packed});
- if(saved){p.revision=song.revision;p.changed=song.changed}
- const ok=saved&&write('current',p.id)&&
-  (!storeMode||write('viewOnly:'+p.id,!!viewOnly));
- $('status').innerHTML=ok?icon('check_circle')+'Saved locally':icon('warning')+'Save failed';
- if(!ok)toast('Browser storage is unavailable or full. Export a backup.');
- else if(manual)toast('Saved “'+p.title+'” in this browser');
- return ok
+ return {...song,lines:packed}
 }
 function snapshot(){return JSON.stringify({mode:p.mode,cur:p.cur,lines:p.lines})}
 function change(fn,follow=true,only=null){
@@ -1076,7 +1093,8 @@ function songForm(edit=false){
 }
 function savedSongs(){
  const songs=Object.values(projects).sort((a,b)=>b.changed-a.changed);
- modal('Load project','<input id="find" type="search" placeholder="Search title or artist" aria-label="Search projects"><div id="songs"></div><hr><div class="error" id="err" role="alert"></div><div class="projectActions">'+button('newSong','New project','add','primary')+button('uploadProject','Upload project','upload_file','outlined')+'</div>'+autosaveNote());
+ modal('Load project','<input id="find" type="search" placeholder="Search title or artist" aria-label="Search projects"><div id="songs"></div><hr><div class="error" id="err" role="alert"></div><div class="projectActions">'+button('newSong','New project','add','primary')+button('uploadProject','Upload project','upload_file','outlined')+'</div>'+autosaveNote()+cloud.driveButton());
+ click('cloudProjects',cloud.open);
  function show(){
  const q=normalize($('find').value),res=songs.filter(s=>normalize(s.title+' '+s.artist).includes(q));
  $('songs').innerHTML=res.map((s,i)=>{
@@ -1731,6 +1749,11 @@ function themeDialog(){
   select(theme,id);theme=id;try{localStorage.setItem('vc:theme',id)}catch{}paint()
  })
 }
+function legal(section){
+ modal('Legal',$('legalText').innerHTML);
+ if(section)dlg.querySelector('[data-policy="'+section+'"]').open=true;
+ for(const summary of dlg.querySelectorAll('summary'))summary.insertAdjacentHTML('afterbegin',icon('keyboard_arrow_down'))
+}
 function licenses(){
  const credits=[['Google Sans','SIL Open Font License 1.1','google-sans'],['Google Sans Flex','SIL Open Font License 1.1','flex'],['Noto Sans Mono','SIL Open Font License 1.1','noto-sans-mono'],['Material Symbols Rounded','Apache 2.0','icons'],['js-yaml','MIT','yaml'],['jsmediatags','BSD 3-Clause','tags']];
  modal('Licenses & credits','<p>Open a component to read its copyright notice and license.</p>'+credits.map(([name,type,id])=>'<details class="license"><summary>'+icon('keyboard_arrow_down')+esc(name)+' · '+type+'</summary><pre id="lic-'+id+'"></pre></details>').join('')+
@@ -1878,7 +1901,7 @@ function help(overAppearance=false){
   <p><strong>Show countdown during breaks</strong> adds a timer beside the three dots in <strong>${modeLabel('View mode')}</strong>. It counts down the seconds until the next line. Turn it off to see just the dots.</p>
   <p><strong>Minimum break duration</strong> sets how long a pause needs to be for the dots to appear. Choose 5s to show breaks of five seconds or longer.</p>
   <hr style="margin-block:20px">
-  `+'<h3>Keyboard shortcuts</h3><ul class="shortcutList">'+rows+'</ul><h3>Storage</h3><p>Projects and audio are kept in this browser. Export backups before clearing site data. Your saved songs are searchable under Load.</p>';
+  `+'<h3>Keyboard shortcuts</h3><ul class="shortcutList">'+rows+'</ul><h3>Storage</h3><p>Projects and audio are kept in this browser. Export backups before clearing site data. Your saved songs are searchable under Load.</p><p>You can also <em>manually</em> back up projects to Google Drive. Sign in under <strong>Cloud sync</strong>, then open <strong>Load project → Cloud projects</strong>. Choose <strong>This device</strong> to upload a project or <strong>Google Drive</strong> to download it on another device.</p>';
  if(!overAppearance){
   modal('How to sync',content);
   fitExamples(dlg);
@@ -1920,20 +1943,22 @@ drawer.addEventListener('cancel',e=>{
 let removingStep=false;
 function syncDialogHistory(){
  if(removingStep)return;
- const depth=helpOverlay.open&&!helpOverlay.inert?2:(dlg.open&&!dlg.inert)||(drawer.open&&!drawer.inert)?1:0;
+ const overlay=$('cloudOverlay');
+ const depth=overlay.open&&!overlay.inert||helpOverlay.open&&!helpOverlay.inert?2:(dlg.open&&!dlg.inert)||(drawer.open&&!drawer.inert)?1:0;
  const current=Number(history.state?.verseCueDialog)||0;
  if(depth>current){
   history.pushState({verseCueDialog:depth},'')
  }else if(depth<current){
   removingStep=true;
-  history.back()
+  history.go(depth-current)
  }
 }
 const dialogHistory=new MutationObserver(syncDialogHistory);
-for(const panel of [dlg,drawer,helpOverlay])dialogHistory.observe(panel,{attributeFilter:['open','inert']});
+for(const panel of [dlg,drawer,helpOverlay,$('cloudOverlay')])dialogHistory.observe(panel,{attributeFilter:['open','inert']});
 window.addEventListener('popstate',event=>{
  const cleanup=removingStep;
  removingStep=false;
+ if(!cleanup&&$('cloudOverlay').open&&event.state?.verseCueDialog!==2)cloud.cancel();
  if(!cleanup&&helpOverlay.open&&!helpOverlay.inert&&event.state?.verseCueDialog!==2)closeHelp();
  if(!cleanup&&!event.state?.verseCueDialog){
   if(dlg.open&&!dlg.inert)closeDialog();
@@ -1955,12 +1980,14 @@ const sections=[
  [
   ['drawerNew','New project','add',()=>songForm()],
   ['drawerAudio','Open audio','audio_file',audioChooser],
-  ['drawerLoad','Load project','folder_open',savedSongs]
+  ['drawerLoad','Load project','folder_open',savedSongs],
+  ['drawerCloud','Cloud sync','cloud',()=>cloud.settings()]
  ],
  [
   ['drawerTheme','Appearance','contrast',themeDialog],
   ['drawerHelp','Help &amp; shortcuts','help',help],
-  ['drawerLicenses','Licenses & credits','info',licenses]
+  ['drawerLicenses','Licenses & credits','info',licenses],
+  ['drawerLegal','Legal','description',legal]
  ]
 ];
 $('drawerItems').innerHTML=sections.map(group=>'<div class="navGroup">'+group.map(([id,title,ic])=>button(id,title,ic)).join('')+'</div>').join('');
@@ -2029,4 +2056,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save(false,
 setInterval(()=>{if(!audio.paused&&!scrub?.dragged)save(false,false)},4000);
 for(const query of [systemTheme,compact,hdrScreen,hdrVideo])query.addEventListener('change',paint);
 paint();setRate(rate);setVolume(read('volume',80));loadTrack();draw(true);rememberCurrent();
+const policyPage=location.pathname.match(/\/(privacy|terms)\.html$/);
+if(policyPage){
+ // Closing the dialog returns to the editor URL. Keep the direct link on reload.
+ if(!history.state?.verseCueDialog){
+  history.replaceState(null,'','./');
+  history.pushState({verseCueDialog:1},'',policyPage[1]+'.html')
+ }
+ legal(policyPage[1])
+}
 

@@ -3,7 +3,7 @@
   "name": "VerseCue",
   "short_name": "VerseCue",
   "description": "Sync lyrics to local audio by line, word or syllable.",
-  "start_url": "./",
+  "start_url": "./?launch=pwa-v2",
   "scope": "./",
   "display": "standalone",
   "background_color": "#101214",

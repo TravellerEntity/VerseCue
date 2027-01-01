@@ -8,10 +8,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
+<link rel="manifest" href="./manifest.webmanifest?v=2" crossorigin="use-credentials">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=116">
+<link rel="stylesheet" href="./style.css?v=119">
+<link rel="stylesheet" href="./cloud.css?v=5">
 <script>
 const compact=matchMedia('(max-width: 699px), (max-width: 999px) and (max-height: 500px) and (pointer: coarse)');
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
@@ -106,9 +107,78 @@ try{applyTheme(localStorage.getItem('vc:theme')||'dark')}catch{}
 <div id="pop" hidden></div>
 <dialog id="helpOverlay" aria-labelledby="helpTitle"></dialog>
 <dialog id="dialog" aria-labelledby="heading"></dialog>
+<dialog id="cloudOverlay" aria-labelledby="cloudHeading"></dialog>
 <input type="file" hidden id="audioFile" accept="audio/*,.m4a,.flac,.ogg,.mp3,.wav,.aac,.opus">
 <input type="file" hidden id="projectFile" accept=".versecue">
 <input type="file" hidden id="lyricFile" accept=".lrc,.srt,.ttml,.xml,.lyricsfile,.yaml,.yml,.txt,.vtt">
 <audio id="audio" preload="auto"></audio>
-<script src="icons-600.js?v=75"></script><script src="yaml.js"></script><script src="tags.js"></script><script src="formats.js?v=47"></script><script src="follow.js?v=119"></script><script src="project.js?v=78"></script><script src="app.js?v=119"></script>
+<script src="icons-600.js?v=75"></script><script src="yaml.js"></script><script src="tags.js"></script><script src="formats.js?v=47"></script><script src="follow.js?v=119"></script><script src="project.js?v=78"></script>
+<template id="legalText">
+<details class="license legal" data-policy="privacy">
+<summary>Privacy Policy for VerseCue</summary>
+<article>
+<p><strong>Last Updated:</strong> <time datetime="2027-01-01">January 1, 2027</time></p>
+<p>VerseCue (“we,” “our,” or “us”) is committed to protecting your privacy. This Privacy Policy explains how VerseCue handles your data when you use our web application at <a href="https://travellerentity.github.io/VerseCue/" target="_blank" rel="noopener noreferrer">https://travellerentity.github.io/VerseCue/</a>.</p>
+<h3>1. Summary</h3>
+<p>VerseCue is a client-side, single-page web application (SPA). The editor runs on your device. We do not operate a server that collects, views, or stores your personal data or project files. We do not sell your data.</p>
+<h3>2. Information We Do Not Collect</h3>
+<ul>
+<li><strong>No VerseCue accounts:</strong> We do not require an account with us or ask for contact information to use the editor. Optional Google sign-in is described below.</li>
+<li><strong>No analytics or tracking:</strong> We do not use cookies, tracking pixels, fingerprinting, or third-party analytics scripts to track you.</li>
+<li><strong>No server-side logging by us:</strong> We do not collect or store IP addresses, browser metadata, or usage logs. Our static host, <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages" target="_blank" rel="noopener noreferrer">GitHub Pages</a>, logs and stores visitor IP addresses for security.</li>
+</ul>
+<h3>3. Where Your Project Data Lives</h3>
+<ul>
+<li><strong>Local device storage:</strong> Projects and audio are saved in your browser’s local storage and IndexedDB on your device. They stay there unless you choose to export or upload a copy.</li>
+<li><strong>Exported files:</strong> Your browser saves exports to your downloads folder or a location you choose.</li>
+</ul>
+<h3>4. Optional Google Drive Integration</h3>
+<p>VerseCue lets you manually back up and transfer projects through your personal Google Drive account.</p>
+<ul>
+<li><strong>Data accessed:</strong> VerseCue requests the <code>drive.appdata</code> scope for its own hidden application folder. It cannot view, modify, or delete other files in your Google Drive. VerseCue requests your Google display name and email address to identify the signed-in account.</li>
+<li><strong>How data is used:</strong> VerseCue uses this access to list, upload, download, replace, and delete project files at your direction. Backups can include lyrics, timings, audio, and artwork.</li>
+<li><strong>Sign-in storage:</strong> VerseCue keeps the account label and temporary Google access token in browser session storage. The installed app can store them encrypted on your device to restore sign-in after reopening. Signing out clears the saved session.</li>
+<li><strong>Direct transmission:</strong> Your browser communicates directly with Google’s servers. Project files and Google authentication tokens never pass through a server controlled by us.</li>
+<li><strong>Google’s data practices:</strong> When you use Google sign-in or Drive, Google may process your IP address, account identifiers, and API usage logs under the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a> and <a href="https://www.google.com/drive/terms-of-service/" target="_blank" rel="noopener noreferrer">Google Drive Terms of Service</a>.</li>
+<li><strong>Limited Use Disclosure:</strong> VerseCue’s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.</li>
+</ul>
+<h3>5. Managing or Deleting Your Data</h3>
+<ul>
+<li><strong>Local data:</strong> Delete individual projects in Load project or clear your browser’s site data for https://travellerentity.github.io/VerseCue/. Clearing site data can remove other data stored on the same domain. Export backups first.</li>
+<li><strong>Google Drive data:</strong> Delete individual backups in Cloud projects. You can revoke access in <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Google Account permissions</a> or delete hidden application data in Google Drive settings under “Manage apps.” Signing out alone leaves your backups intact.</li>
+</ul>
+<h3>6. Changes to This Policy</h3>
+<p>If we update this Privacy Policy, we will post the revised version on this page and update the “Last Updated” date above.</p>
+<h3>7. Contact Us</h3>
+<p>If you have any questions about this Privacy Policy, contact us at <a href="mailto:entitycodes@gmail.com">entitycodes@gmail.com</a>.</p>
+</article>
+</details>
+<details class="license legal" data-policy="terms">
+<summary>Terms of Use for VerseCue</summary>
+<article>
+<p><strong>Last Updated:</strong> <time datetime="2027-01-01">January 1, 2027</time></p>
+<p>By accessing or using VerseCue at <a href="https://travellerentity.github.io/VerseCue/" target="_blank" rel="noopener noreferrer">https://travellerentity.github.io/VerseCue/</a> (“the Service”), you agree to be bound by these Terms of Use. If you do not agree with these terms, please do not use the Service.</p>
+<h3>1. Description of Service</h3>
+<p>VerseCue is a free, client-side web application that runs locally in your web browser. We do not maintain user accounts or store your project files on our own servers.</p>
+<h3>2. User Content &amp; Data Ownership</h3>
+<ul>
+<li><strong>Your ownership:</strong> You retain full ownership and all intellectual property rights to any projects, files, or content you create, edit, or export using VerseCue.</li>
+<li><strong>Responsibility for backups:</strong> Because project data is stored locally in your browser or synced directly to your personal Google Drive account, you are solely responsible for backing up your work. We are not responsible for data loss caused by clearing browser data, device failure, or changes to third-party cloud services.</li>
+</ul>
+<h3>3. Intellectual Property</h3>
+<p>The VerseCue software, interface, design, and branding are owned by Aldo Joyce (TravellerEntity) and are protected by applicable copyright and intellectual property laws.</p>
+<h3>4. Third-Party Services</h3>
+<p>VerseCue is hosted on GitHub Pages and offers optional integration with Google Drive. Your use of those third-party services is governed by the <a href="https://docs.github.com/en/site-policy/github-terms/github-terms-of-service" target="_blank" rel="noopener noreferrer"><strong>GitHub Terms of Service</strong></a> and the <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer"><strong>Google Terms of Service</strong></a>. We are not responsible for the availability, security, or policies of third-party platforms.</p>
+<h3>5. Disclaimer of Warranties (“As-Is”)</h3>
+<p>VerseCue is provided on an <strong>“AS IS”</strong> and <strong>“AS AVAILABLE”</strong> basis without warranties of any kind, whether express or implied. We do not guarantee that the Service will always be uninterrupted, error-free, or compatible with every browser or device.</p>
+<h3>6. Limitation of Liability</h3>
+<p>To the fullest extent permitted by law, Aldo Joyce (TravellerEntity) shall not be liable for any indirect, incidental, consequential, or special damages—including loss of data, profits, or work—arising out of or in connection with your use of, or inability to use, VerseCue.</p>
+<h3>7. Changes to These Terms</h3>
+<p>We may update these Terms of Use from time to time. Any changes will be posted on this page with an updated “Last Updated” date. Continued use of the Service after changes are posted constitutes acceptance of the revised terms.</p>
+<h3>8. Contact</h3>
+<p>If you have questions about these Terms of Use, please contact <a href="mailto:entitycodes@gmail.com">entitycodes@gmail.com</a>.</p>
+</article>
+</details>
+</template>
+<script src="google-client.js?v=2"></script><script src="drive.js?v=6"></script><script src="cloud.js?v=8"></script><script src="app.js?v=125"></script>
 </body></html>

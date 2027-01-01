@@ -77,7 +77,7 @@ test('dialog actions stay synchronous and replacement steps honor reduced motion
  let motion=false,animations=0;
  const dlg={showModal(){this.open=true},close(){this.open=false},animate(){animations++}};
  const {modal,closeDialog}=new Function('dlg','matchMedia',`
- const audio={pause(){throw Error('Dialog paused playback')}},esc=s=>s,icon=esc,closePop=()=>{},click=()=>{},$=()=>null;
+ const cloud={cancel(){}},audio={pause(){throw Error('Dialog paused playback')}},esc=s=>s,icon=esc,closePop=()=>{},click=()=>{},$=()=>null;
  `+section('function closeDialog','function confirmAction')+'return {modal,closeDialog}')(dlg,()=>({matches:motion}));
  modal('One','');modal('Two','');assert.equal(animations,0);
  motion=true;modal('Three','');assert.equal(animations,1);
@@ -88,13 +88,15 @@ test('autosave notices follow the project and audio actions',()=>{
  const p={audio:'old'},handlers={},picked=[];
  let html;
  const forms=new Function('p','modal','click','pickAudio',`
+ const symbols={};
+ `+source('cloud')+`
  const home={},projects={},$=()=>({value:''}),normalize=s=>s,esc=s=>s,icon=name=>name;
  `+section('const button=', 'function toast(')+section('function autosaveNote','function pickAudio')+
  'return {songForm,savedSongs,audioChooser}')(p,(_,body)=>{html=body},(id,fn)=>handlers[id]=fn,(...args)=>picked.push(args));
  forms.songForm();
  assert.match(html,/Create project.*published_with_changes<em>Autosaves in this browser<\/em><\/p><hr>/);
  forms.songForm(true);assert.doesNotMatch(html,/autosaveNote/);
- forms.savedSongs();assert.match(html,/New project.*Autosaves in this browser<\/em><\/p>$/);
+ forms.savedSongs();assert.match(html,/New project.*Autosaves in this browser<\/em><\/p>.*Cloud projects<\/button>$/);
  forms.audioChooser();
  assert.match(html,/wide primary.*replace_audioUse with these lyrics.*<hr>.*wide outlined.*audio_fileOpen as a new project.*Autosaves in this browser/);
  handlers.fileAttach();handlers.fileOpen();
@@ -337,6 +339,8 @@ test('Back closes Help over Appearance before leaving the settings',()=>{
  const dlg={open:true},drawer={},helpOverlay={},states=[null],window={addEventListener(_,fn){this.back=fn}};
  const history={get state(){return states.at(-1)},pushState(s){states.push(s)},back(){states.pop();window.back({state:this.state})}};
  const sync=new Function('window','history','dlg','drawer','helpOverlay',`
+  const $=()=>({});
+  history.go=()=>history.back();
   const MutationObserver=class{observe(){}},closeHelp=()=>helpOverlay.open=false,closeDialog=()=>dlg.open=false;
  `+section('let removingStep','window.addEventListener(\'pageshow\'')+'return syncDialogHistory')(window,history,dlg,drawer,helpOverlay);
  sync();helpOverlay.open=true;sync();
