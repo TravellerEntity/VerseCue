@@ -246,7 +246,9 @@ test('desktop exit protects the current draft until discard is confirmed',()=>{
  const ui={discardTimings:{open:false,showModal(){this.open=true},close(){this.open=false}},discardMessage:{}};
  const handlers={};
  let exits=0;
- const confirm=new Function('$','click','finishDialog','hideKeyTip',src('timeline')+';return confirmTimingDiscard')(
+ const app=src('app');
+ const panels=app.slice(app.indexOf('function dismissPanel('),app.indexOf('function modal('));
+ const confirm=new Function('$','click','finishDialog','hideKeyTip',panels+src('timeline')+';return confirmTimingDiscard')(
   id=>ui[id],(id,fn)=>handlers[id]=fn,()=>exits++,()=>{});
  const model=makeTimeline({mode:'line',lines:[line('first',100,200),line('last',300)]},0,0,0,1000);
  const [first]=model.items,initial=model.snapshot(first);
@@ -264,6 +266,12 @@ test('desktop exit protects the current draft until discard is confirmed',()=>{
  assert.equal(confirm(words,'word'),true);
  assert.match(ui.discardMessage.textContent,/2 words\./);
  assert.equal(confirm(words,'word'),true);
+ assert.equal(ui.discardTimings.open,false);
+ assert.equal(exits,0);
+ confirm(words,'word');
+ let prevented=false;
+ ui.discardTimings.oncancel({preventDefault(){prevented=true}});
+ assert.equal(prevented,true);
  assert.equal(ui.discardTimings.open,false);
  assert.equal(exits,0);
  confirm(words,'word');

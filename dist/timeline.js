@@ -403,15 +403,16 @@ function followLeft(ms,width,scale){return ms-width*.2/scale}
 function confirmTimingDiscard(model,mode){
  const prompt=$('discardTimings');
  // A second browser Back dismisses the warning, just like Escape.
- if(prompt.open){prompt.close();return true}
+ if(prompt.open){dismissPanel(prompt);return true}
  const count=model.changedCount();
  if(!count)return false;
  const units=count+' '+mode+(count===1?'':'s');
  $('discardMessage').textContent='You have unsaved timing changes to '+units+'. If you exit now, those changes will be lost.';
- click('keepEditing',()=>prompt.close());
- click('discardChanges',()=>{prompt.close();finishDialog()});
+ prompt.oncancel=e=>{e.preventDefault();dismissPanel(prompt)};
+ click('keepEditing',()=>dismissPanel(prompt));
+ click('discardChanges',()=>dismissPanel(prompt,finishDialog));
  hideKeyTip();
- prompt.showModal();
+ showPanel(prompt);
  return true
 }
 function desktopTime(i,j,field){
