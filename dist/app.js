@@ -1638,7 +1638,8 @@ $('seek').onpointercancel=()=>{previewTime=null;updatePlayer()};
 $('seek').onpointerup=()=>{if(previewTime!=null){seek(previewTime);save(false,false)}$('seek').blur()};
 const volumeButton=$('mute'),volumePanel=$('volumePanel'),volumeSlider=$('volume');
 function setVolume(v){
- audio.volume=v/100;audio.muted=v===0;
+ // A squared gain curve gives finer control at low listening levels.
+ audio.volume=(v/100)**2;audio.muted=v===0;
  volumeSlider.value=v;
  volumeSlider.style.setProperty('--level',v+'%');
  volumeSlider.setAttribute('aria-valuetext',v+'%');
