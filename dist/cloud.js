@@ -150,9 +150,16 @@ const cloud=(()=>{
    song.title=base+' ('+(n++)+')'
  }
  function conflict(local,remote,upload,choose,returnToList){
-  const detail=(where,s)=>'<div class="copyInfo"><small>'+where+'</small><strong>'+esc(s.title)+'</strong><p>Updated '+stamp(s.changed)+'</p></div>';
+  function detail(where,s,other){
+   const version=s.changed===other.changed?'':s.changed>other.changed?
+    '<span class="newer">Newer version</span>':'<span class="older">Older version</span>';
+   const header=where+(version?'<span class="copyBullet" aria-hidden="true"> • </span>'+version:'');
+   return '<div class="copyInfo"><small>'+header+'</small><strong>'+esc(s.title)+'</strong><p>Updated '+stamp(s.changed)+'</p></div>'
+  }
+  const arrow='<div class="copyArrow" role="img" aria-label="'+(upload?'Upload to Google Drive':'Download to this device')+'">'+
+   icon(upload?'arrow_downward':'arrow_upward')+'</div>';
   overLibrary('Project already exists','<p>These projects have the same ID. Replacing the '+(upload?'Drive':'local')+' copy will overwrite it, including its audio.</p>'+
-   detail('This device',local)+detail('Google Drive',remote)+feedback+
+   detail('This device',local,remote)+arrow+detail('Google Drive',remote,local)+feedback+
    '<div id="cloudBody">'+button('separate',upload?'Upload as separate project':'Import as separate project','','outlined wide')+
    '<div class="buttons">'+button('cancel','Cancel')+primary('replace',upload?'Replace in Drive':'Replace local','',true)+'</div></div>');
   click('cancel',returnToList);
