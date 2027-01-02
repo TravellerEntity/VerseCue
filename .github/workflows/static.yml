@@ -31,6 +31,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Stamp the menu with the deployed commit and build number
+        run: |
+          sha=$(git rev-parse HEAD)
+          build=$(git rev-list --count HEAD)
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$sha"
+          grep -q '<!-- build-info -->' dist/index.html
+          sed -i "s|<!-- build-info -->|<small class='buildInfo'><a href='$url' target='_blank' rel='noopener' title='$sha'>${sha:0:8}</a> • #$build</small>|" dist/index.html
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Generate direct legal pages
