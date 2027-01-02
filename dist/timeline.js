@@ -121,6 +121,23 @@ function makeTimeline(project,i,j,at,length){
   if(reset)a.end=null;
   calculate()
  }
+ // A revision can change neighbouring words and reorder rows. Preserve
+ // object identities used by the clips, lyrics preview and project cursor.
+ function snapshot(c){
+  const timing=[c.l,...c.l.words].map(({t,end,manualEnd})=>[t,end,manualEnd]);
+  return {c,timing,order:lines.slice(),lane:c.lane,proposed}
+ }
+ function restore(state){
+  const {c,timing,order}=state;
+  [c.l,...c.l.words].forEach((part,k)=>{
+   const [t,end,manualEnd]=timing[k];
+   part.t=t;part.end=end;
+   if(manualEnd===undefined)delete part.manualEnd;else part.manualEnd=manualEnd
+  });
+  order.forEach((row,k)=>lines[k]=row);
+  proposed=state.proposed;c.lane=state.lane;
+  calculate()
+ }
  function commit(c){
   if(proposed&&c!==home){
    // Selecting a neighbour is not consent to timestamp the untimed original.
@@ -138,7 +155,7 @@ function makeTimeline(project,i,j,at,length){
   project.lines=lines;
   project.cur=cursor?[lines.indexOf(original[cursor[0]]),cursor[1]]:[lines.indexOf(c.l),c.index]
  }
- return {get revision(){return revision},items,home,tracks,revise,commit,lines,missing,setLength(value){length=value;calculate()}}
+ return {get revision(){return revision},items,home,tracks,snapshot,restore,revise,commit,lines,missing,setLength(value){length=value;calculate()}}
 }
 // Group simultaneous starts so a line accent wins over a word at the same time.
 function clickTimes(items){
@@ -305,7 +322,7 @@ function desktopTime(i,j,field){
  }
  let active=home,tracks=model.tracks,drag=null,peaks=null,frame=0,disposed=false;
  let limit=length||Infinity;
- const zoomButton=(id,name,sign)=>'<button id="'+id+'" aria-label="'+name+'" title="'+name+'" aria-keyshortcuts="'+(sign==='+'?'Plus':'-')+'">'+sign+'</button>';
+ const zoomButton=(id,name,sign)=>'<button id="'+id+'" aria-label="'+name+'">'+sign+'</button>';
  modal('Edit '+p.mode+' time',
   '<section id="timeStudio"><div class="studioWindow"><div id="studioLyrics" tabindex="0" aria-label="Lyrics preview"></div><button id="homeCue" hidden>To original '+p.mode+'</button></div>'+
   '<div class="editFields"><div>'+field('clock','Start time',null)+'</div><div><button id="autoEnd" title="Follow the next cue or song boundary">Auto</button>'+field('endClock','End time',null)+'</div></div>'+
@@ -315,7 +332,11 @@ function desktopTime(i,j,field){
   '<button id="addLane">'+icon('add')+'Add track</button><small id="waveNotice"></small>'+
   '<button id="cueClicks" role="switch" aria-checked="false" title="Play a high click at each line start and a lower click on other words">'+icon('hearing')+'Clicks<span class="switchTrack"></span></button>'+
   '<button id="timePlay" class="accent"></button><span id="timePosition" class="mono"></span></div></section>'+
-  actions(button('clear','Clear')+primary('apply','Apply')));
+  actions(button('clear','Clear '+p.mode+' timing')+primary('apply','Apply')));
+ dlg.querySelector('.buttons').insertAdjacentHTML('afterbegin',
+  '<div class="quick" style="margin-right:auto"><button id="timeUndo" aria-label="Undo" disabled>'+icon('undo')+
+  '</button><button id="timeRedo" aria-label="Redo" disabled>'+icon('redo')+'</button></div>');
+ for(const [id,key] of Object.entries({timeUndo:'undo',timeRedo:'redo',timePlay:'play',lessTime:'zoomOut',moreTime:'zoomIn',apply:'apply'}))bindKeyTip($(id),key);
  const studio=$('timeStudio'),view=$('timeViewport'),container=$('timeClips'),canvas=view.querySelector('canvas');
  const ctx=canvas.getContext('2d'),clock=$('clock'),endClock=$('endClock'),head=$('timeHead');
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -428,7 +449,35 @@ function desktopTime(i,j,field){
  function select(c){
   active=c;fields();paint()
  }
- function typed(final=false){
+ const past=[],future=[];
+ let typing=null;
+ function capture(c=active){return {...model.snapshot(c),tracks}}
+ function buttons(){
+  $('timeUndo').disabled=!past.length;
+  $('timeRedo').disabled=!future.length
+ }
+ function record(before,input=null){
+  const after=capture(before.c);
+  if(before.tracks===tracks&&before.lane===after.lane&&
+     JSON.stringify(before.timing)===JSON.stringify(after.timing))return;
+  if(!input||typing!==input){
+   past.push(before);
+   if(past.length>100)past.shift()
+  }
+  typing=input;future.length=0;buttons()
+ }
+ function move(from,to){
+  if(drag||!from.length)return;
+  typing=null;
+  const state=from.pop();
+  to.push(capture(state.c));
+  model.restore(state);tracks=state.tracks;active=state.c;
+  fields();buttons();
+  if(x(active.part.t)<0||x(active.part.t)>width)center(active);else paint()
+ }
+ click('timeUndo',()=>move(past,future));
+ click('timeRedo',()=>move(future,past));
+ function typed(final=false,input=null){
   const t=parseTime(clock.value),raw=endClock.value.trim(),end=parseTime(raw);
   if(!Number.isSafeInteger(t)||t<0||t>=limit){
    if(final)message('Enter a valid start time within the song.');
@@ -438,24 +487,27 @@ function desktopTime(i,j,field){
    if(final)message('End time must be after the start and within the song.');
    return false
   }
+  const before=capture();
   model.revise(active,t,end);
+  settle(active);record(before,input);
   fields(true);
   if(x(t)<0||x(t)>width)center(active);else paint();
   return true
  }
  for(const input of [clock,endClock]){
-  input.oninput=()=>typed();
-  input.onchange=()=>{if(typed(true)){settle(active);fields();paint()}};
+  input.oninput=()=>typed(false,input);
+  input.onblur=()=>{typing=null};
+  input.onchange=()=>{if(typed(true))fields()};
   click(input.id+'Now',()=>{input.value=time(position());typed(true)})
  }
- click('autoEnd',()=>{model.revise(active,active.part.t,null,true);fields();paint()});
+ click('autoEnd',()=>{const before=capture();model.revise(active,active.part.t,null,true);record(before);fields();paint()});
  function jumpToCue(c){
   if(c.part.t==null)return;
   select(c);center(c);
   if(audioReady)seek(c.part.t,false)
  }
  click('homeCue',()=>{jumpToCue(home);lyrics.reveal(home)});
- click('addLane',()=>{tracks=Math.min(6,tracks+1);paint()});
+ click('addLane',()=>{const before=capture();tracks=Math.min(6,tracks+1);record(before);paint()});
  click('lessTime',()=>zoom(1/1.35));click('moreTime',()=>zoom(1.35));
  view.addEventListener('wheel',e=>{
   e.preventDefault();
@@ -466,10 +518,19 @@ function desktopTime(i,j,field){
  },{passive:false});
  function key(e){
   if(!dlg.open||!studio.isConnected||drag)return;
-  if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();$('apply').click();return}
-  if(['+','=','-'].includes(e.key)){
-   e.preventDefault();zoom(e.key==='-'?1/1.35:1.35)
+  const k=e.key.toLowerCase();
+  let id;
+  if(e.ctrlKey||e.metaKey){
+   if(k==='z'||k==='y')id=k==='y'||e.shiftKey?'timeRedo':'timeUndo'
+  }else if(!e.altKey){
+   if(k==='enter'&&e.target.matches('input'))id='apply';
+   if(e.code==='Space'||k===' ')id='timePlay';
+   if(k==='+'||k==='=')id='moreTime';
+   if(k==='-')id='lessTime'
   }
+  if(!id)return;
+  e.preventDefault();e.stopPropagation();
+  if(!e.repeat||id!=='timePlay')$(id).click()
  }
  dlg.addEventListener('keydown',key);
  view.onpointerdown=e=>{
@@ -478,7 +539,7 @@ function desktopTime(i,j,field){
   const node=e.target.closest('.timeClip'),c=node&&items[+node.dataset.key];
   if(c)select(c);
   const edge=e.target.dataset.edge;
-  drag={id:e.pointerId,c,edge,px:e.clientX,py:e.clientY,left,start:c?.part.t,end:c?.end,manual:c?.part.manualEnd,lane:c?.lane};
+  drag={before:c&&capture(c),id:e.pointerId,c,edge,px:e.clientX,py:e.clientY,left,start:c?.part.t,end:c?.end,manual:c?.part.manualEnd,lane:c?.lane};
   view.setPointerCapture(e.pointerId);
   view.style.cursor=c?(edge?'ew-resize':'grabbing'):'grabbing'
  };
@@ -510,7 +571,7 @@ function desktopTime(i,j,field){
  };
  function release(e){
   if(!drag||e.pointerId!==drag.id)return;
-  if(drag.c&&drag.moved){settle(drag.c);paint()}
+  if(drag.c&&drag.moved){settle(drag.c);record(drag.before);paint()}
   if(!drag.c&&!drag.moved&&audioReady&&e.type==='pointerup')seek(toTime(e.clientX-view.getBoundingClientRect().left),false);
   drag=null;view.style.cursor=''
  }
@@ -522,8 +583,9 @@ function desktopTime(i,j,field){
   const readout=$('timePosition');
   if(readout.textContent!==time(at))readout.textContent=time(at);
   const play=$('timePlay'),state=audio.paused?'Play':'Pause';
-  if(play.title!==state){
-   play.title=state;play.setAttribute('aria-label',state);
+  if(play.getAttribute('aria-label')!==state){
+   play.setAttribute('aria-label',state);
+   if(tipOwner===play)showKeyTip(play);
    play.innerHTML=icon(state==='Play'?'play_arrow':'pause')
   }
   play.disabled=!audioReady
@@ -543,6 +605,8 @@ function desktopTime(i,j,field){
  click('apply',()=>{if(typed(true))save()});
  const observer=new ResizeObserver(paint);
  function dispose(){
+  past.length=future.length=0;typing=null;
+  if(dlg.contains(keyTip)){hideKeyTip();document.body.append(keyTip)}
   disposed=true;lyrics.dispose();clicks.dispose();cancelAnimationFrame(frame);observer.disconnect();
   audio.removeEventListener('loadedmetadata',ready);
   dlg.removeEventListener('keydown',key);dlg.removeEventListener('close',dispose)

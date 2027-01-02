@@ -976,7 +976,7 @@ function editTime(i,j){
  if(!compact.matches)return desktopTime(i,j,field);
  const part=target(i,j),at=position(),preview=timePreview(i,j);
  modal('Edit '+p.mode+' time',field('clock','Start time',part.t??at)+field('endClock','End time',part.manualEnd)+
-  actions(button('clear','Clear')+primary('apply','Apply')));
+  actions(button('clear','Clear '+p.mode+' timing')+primary('apply','Apply')));
  dlg.querySelector('.panelrow').after(preview);
  const refreshHint=()=>{$('endClock').placeholder=endHint(i,j,parseTime($('clock').value))};
  $('clock').oninput=refreshHint;
@@ -1769,7 +1769,7 @@ function licenses(){
  }
 }
 const shortcuts={
- zoomIn:['+'],zoomOut:['−'],zoomMod:['Mod'],
+ apply:['Enter'],zoomIn:['+'],zoomOut:['−'],zoomMod:['Mod'],
  play:['Space'],down:['↓'],up:['↑'],right:['→'],left:['←'],
  undo:['Mod','Z'],redo:['Mod','Shift','Z'],redoAlt:['Mod','Y'],save:['Mod','S']
 };
@@ -1794,20 +1794,24 @@ let tipOwner=null;
 function hideKeyTip(){tipOwner=null;keyTip.hidden=true}
 function showKeyTip(el){
  tipOwner=el;
- keyTip.innerHTML=el.id==='editMode'?'Switch to '+modeLabel(el.dataset.targetMode):esc(el.getAttribute('aria-label'))+keycaps(el.id);
+ const host=el.closest('dialog')||document.body;
+ if(keyTip.parentNode!==host)host.append(keyTip);
+ keyTip.innerHTML=el.id==='editMode'?'Switch to '+modeLabel(el.dataset.targetMode):esc(el.getAttribute('aria-label'))+keycaps(el.dataset.shortcut||el.id);
  keyTip.hidden=false;
  const r=el.getBoundingClientRect();
  keyTip.style.left=Math.max(6,Math.min(innerWidth-keyTip.offsetWidth-6,r.left+(r.width-keyTip.offsetWidth)/2))+'px';
  keyTip.style.top=(r.top<innerHeight/2?r.bottom+6:r.top-keyTip.offsetHeight-6)+'px'
 }
-for(const id of ['undo','redo','play','editMode']){
- const el=$(id),keys=shortcuts[id]?.join('+');
+function bindKeyTip(el,id=el.id){
+ el.dataset.shortcut=id;
+ const keys=({zoomIn:'Plus',zoomOut:'-'})[id]||shortcuts[id]?.join('+');
  el.removeAttribute('title');
  if(keys)el.setAttribute('aria-keyshortcuts',keys.includes('Mod')?modifiers.map(mod=>keys.replace('Mod',mod)).join(' '):keys);
  el.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')showKeyTip(el)});
  el.addEventListener('focus',()=>{if(el.matches(':focus-visible'))showKeyTip(el)});
  for(const event of ['pointerleave','blur','pointerdown'])el.addEventListener(event,hideKeyTip)
 }
+for(const id of ['undo','redo','play','editMode'])bindKeyTip($(id));
 window.addEventListener('resize',hideKeyTip);
 window.addEventListener('blur',hideKeyTip);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideKeyTip()});

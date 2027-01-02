@@ -105,3 +105,30 @@ test('click scheduler compensates for speed, skips duplicate frames, and silence
   assert.deepEqual(Object.keys(listeners),[])
  }
 });
+test('restoring a timing edit recovers linked ends, lanes and cue identity',()=>{
+ const project={mode:'word',lines:[line('a b',100,null,[word('a ',100,250),word('b',250,500)])]};
+ const model=makeTimeline(project,0,1,0,2000),cue=model.home;
+ const before=model.snapshot(cue);
+ model.revise(cue,350,600);cue.lane=3;
+ const after=model.snapshot(cue);
+ assert.equal(cue.l.words[0].end,350);
+ model.restore(before);
+ assert.equal(cue.l.words[0].end,250);
+ assert.equal(cue.part.t,250);
+ assert.equal(cue.lane,before.lane);
+ assert.equal(cue.end,500);
+ model.restore(after);
+ assert.equal(cue.end,600);
+ assert.equal(cue.lane,3);
+ assert.equal(project.lines[0].words[1].t,250)
+});
+test('undoing an edit to a proposed cue restores row order and its untimed status on commit',()=>{
+ const project={mode:'line',lines:[line('first',100),line('blank'),line('last',500)]};
+ const model=makeTimeline(project,1,0,300,2000),before=model.snapshot(model.home);
+ model.revise(model.home,800,900);
+ assert.equal(model.lines[2],model.home.l);
+ model.restore(before);
+ assert.equal(model.lines[1],model.home.l);
+ model.commit(model.items[0]);
+ assert.equal(project.lines[1].t,null)
+});
