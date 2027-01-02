@@ -1,33 +1,59 @@
 'use strict';
-// Store the decoded sample envelope separately from the small overview bars.
-// A min/max pyramid preserves short transients when zooming out.
 const timelineAudio=new WeakMap();
-function peakLevels(buffer){
- const n=buffer.length,rate=buffer.sampleRate,levels=[];
- let low=buffer.getChannelData(0).slice(),high=low;
- for(let c=1;c<buffer.numberOfChannels;c++){
-  if(c===1)high=low.slice();
-  const data=buffer.getChannelData(c);
-  for(let k=0;k<n;k++){
-   low[k]=Math.min(low[k],data[k]);high[k]=Math.max(high[k],data[k])
+// One energy sample per millisecond. Keep the smoothing window in audio time
+// so zooming doesn't turn syllables into a series of individual oscillations.
+function vocalEnvelope(buffer){
+ const rate=buffer.sampleRate,n=buffer.length;
+ const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
+ const power=new Float64Array(Math.ceil(n*1000/rate));
+ // Two Butterworth sections attenuate bass and high percussion in the display.
+ function filter(hz,high){
+  const k=Math.tan(Math.PI*Math.min(hz,rate*.45)/rate);
+  const a=1/(1+Math.SQRT2*k+k*k);
+  const b0=(high?1:k*k)*a,b1=(high?-2:2)*b0;
+  const a1=2*(k*k-1)*a,a2=(1-Math.SQRT2*k+k*k)*a;
+  let u=0,v=0;
+  return x=>{
+   const y=b0*x+u;
+   u=b1*x-a1*y+v;v=b0*x-a2*y;
+   return y
   }
  }
- for(let step=1;;step*=4){
-  levels.push({low,high,step});
-  if(low.length<=128)break;
-  const a=new Float32Array(Math.ceil(low.length/4)),b=new Float32Array(a.length);
-  for(let k=0;k<low.length;k++){
-   const i=k>>2;
-   if(k%4===0){a[i]=low[k];b[i]=high[k]}
-   else{a[i]=Math.min(a[i],low[k]);b[i]=Math.max(b[i],high[k])}
-  }
-  low=a;high=b
+ const hp=filter(320,true),lp=filter(3800,false);
+ for(let i=0;i<n;i++){
+  let mono=0;
+  for(let j=0;j<channels.length;j++)mono+=channels[j][i];
+  const y=lp(hp(mono/channels.length));
+  power[Math.floor(i*1000/rate)]+=y*y
  }
- return {levels,rate}
+ // Center the averaging window on the displayed time to avoid shifting peaks.
+ const values=new Float32Array(power.length),sample=[];
+ let sum=0;
+ for(let i=-8;i<power.length;i++){
+  sum+=(power[i+8]||0)-(power[i-9]||0);
+  if(i<0)continue;
+  values[i]=Math.sqrt(Math.max(0,sum)/17);
+  if(i%10===0&&values[i]>0)sample.push(values[i])
+ }
+ sample.sort((a,b)=>a-b);
+ const ref=sample[Math.floor(sample.length*.975)]||1;
+ for(let i=0;i<values.length;i++)values[i]=Math.tanh(values[i]/ref*1.25);
+ return values
+}
+function drawEnergy(ctx,values,width,start,msPerPixel,mid,height){
+ for(let i=0;i<width;i++){
+  const t=start+i*msPerPixel,a=Math.floor(t);
+  if(a<0||a>=values.length)continue;
+  let value=values[a];
+  if(msPerPixel<1)value+=((values[a+1]??value)-value)*(t-a);
+  else for(let j=a+1;j<Math.min(values.length,t+msPerPixel);j++)value=Math.max(value,values[j]);
+  const size=value*height;
+  ctx.fillRect(i,mid-size,1,2*size)
+ }
 }
 function timelinePeaks(file){
  if(!timelineAudio.has(file)){
-  timelineAudio.set(file,file.arrayBuffer().then(bytes=>new OfflineAudioContext(1,1,12000).decodeAudioData(bytes)).then(peakLevels))
+  timelineAudio.set(file,file.arrayBuffer().then(bytes=>new OfflineAudioContext(1,1,12000).decodeAudioData(bytes)).then(vocalEnvelope))
  }
  return timelineAudio.get(file)
 }
@@ -46,8 +72,9 @@ function makeTimeline(project,i,j,at,length){
   })
  }
  const home=items.find(c=>c.part===anchor);
- let tracks=2;
+ let tracks=2,revision=0;
  function calculate(){
+  revision++;
   const plan=timingPlan({mode:project.mode,lines},length);
   const order=new Map(lines.map((l,k)=>[l,k]));
   for(const c of items){
@@ -106,9 +133,166 @@ function makeTimeline(project,i,j,at,length){
    if(!words||!home.index){lines.splice(lines.indexOf(home.l),1);lines.splice(i,0,home.l)}
   }
   if(project.draft&&original[project.draft.i])project.draft.i=lines.indexOf(original[project.draft.i]);
-  project.lines=lines;project.cur=[lines.indexOf(c.l),c.index]
+  // Preserve the main editor's cursor even if the timeline reordered its line.
+  const cursor=project.cur;
+  project.lines=lines;
+  project.cur=cursor?[lines.indexOf(original[cursor[0]]),cursor[1]]:[lines.indexOf(c.l),c.index]
  }
- return {items,home,tracks,revise,commit,lines,missing,setLength(value){length=value;calculate()}}
+ return {get revision(){return revision},items,home,tracks,revise,commit,lines,missing,setLength(value){length=value;calculate()}}
+}
+// Group simultaneous starts so a line accent wins over a word at the same time.
+function clickTimes(items){
+ const starts=new Map();
+ for(const {part,index} of items){
+  if(part.t!=null)starts.set(part.t,index===0||!!starts.get(part.t))
+ }
+ return [...starts].sort((a,b)=>a[0]-b[0])
+}
+function timingClicks(model){
+ const toggle=$('cueClicks'),live=new Set();
+ toggle.title=wordMode()?'High click for the first word of a line, low click for the rest':'High click at the start of each line';
+ let enabled=false,events=[],revision=-1,until=null;
+ function stop(){
+  for(const osc of live){osc.disconnect();osc.stop()}
+  live.clear();until=null
+ }
+ const low=880,high=1320;
+ function mix(){
+  if(!enabled&&!output?.clickEQ)return;
+  const {context,transport}=output;
+  // Keep the click oscillators on a separate path. Reuse the music EQ across dialogs.
+  if(!output.clickEQ){
+   const bands=[low,high].map(hz=>{
+    const band=context.createBiquadFilter();
+    band.type='peaking';band.frequency.value=hz;band.Q.value=4.5;band.gain.value=0;
+    return band
+   });
+   transport.disconnect(context.destination);
+   transport.connect(bands[0]);bands[0].connect(bands[1]);bands[1].connect(context.destination);
+   output.clickEQ=bands
+  }
+  for(const band of output.clickEQ)band.gain.setTargetAtTime(enabled?-9:0,context.currentTime,.012)
+ }
+ function sound(context,when,accent){
+  const osc=context.createOscillator(),env=context.createGain();
+  osc.type='sine';osc.frequency.value=accent?high:low;
+  env.gain.setValueAtTime(0,when);
+  const peak=.55*audio.volume;
+  env.gain.linearRampToValueAtTime(peak,when+.003);
+  env.gain.setValueAtTime(peak,when+.007);
+  env.gain.exponentialRampToValueAtTime(Math.max(.000001,peak*.002),when+.078);
+  env.gain.linearRampToValueAtTime(0,when+.082);
+  osc.connect(env);env.connect(context.destination);
+  live.add(osc);osc.onended=()=>{live.delete(osc);osc.disconnect();env.disconnect()};
+  osc.start(when);osc.stop(when+.082)
+ }
+ function update(){
+  if(!enabled)return;
+  const context=output?.context;
+  if(!context||context.state!=='running'||audio.paused||audio.ended||audio.muted||!audio.volume||audio.seeking||jumpTimer||pauseTimer||audio.readyState<3||dlg.inert){
+   stop();return
+  }
+  const now=audio.currentTime*1000,speed=audio.playbackRate;
+  if(revision!==model.revision){
+   const editing=revision!==-1;
+   stop();events=clickTimes(model.items);revision=model.revision;
+   if(editing)until=now
+  }
+  // Schedule on the Web Audio clock, converting song milliseconds at the current rate.
+  const from=Math.max(until??-Infinity,now-35*speed);
+  until=now+60*speed;
+  for(const [t,accent] of events){
+   if(t>=until)break;
+   if(t>=from)sound(context,context.currentTime+Math.max(0,t-now)/(1000*speed),accent)
+  }
+ }
+ const resetEvents=['pause','seeking','ratechange','waiting','ended'];
+ for(const event of resetEvents)audio.addEventListener(event,stop);
+ toggle.onclick=()=>{
+  if(!enabled){
+   prepareAudio();
+   if(!output)return message('This browser can’t play timing clicks.')
+  }
+  enabled=!enabled;toggle.setAttribute('aria-checked',String(enabled));
+  stop();mix();update()
+ };
+ return {update,dispose(){
+  stop();enabled=false;mix();
+  for(const event of resetEvents)audio.removeEventListener(event,stop)
+ }}
+}
+function timelineLyrics(model,jump){
+ const box=$('studioLyrics'),words=wordMode(),rows=new Map(),targets=new Map();
+ let ordered=[],previous=new Set(),lastRevision=-1;
+ box.classList.toggle('gradient',gradient);
+ for(const line of model.lines){
+  const row=document.createElement('div');
+  row.className='row'+((words?line.words.every(w=>w.t!=null):line.t!=null)?' done':'');
+  row.innerHTML='<div class="lyric">'+lyricHTML(line.words,words,-1)+'</div>';
+  rows.set(line,row);box.append(row);
+  const nodes=row.querySelectorAll(words?'.word':'.lyric');
+  (words?line.words:[line]).forEach((part,k)=>{
+   const element=nodes[k],node=gradient?element.querySelector('.ink'):element;
+   targets.set(part,{element,node,row})
+  })
+ }
+ for(const c of model.items){
+  const {element}=targets.get(c.part);
+  element.dataset.cue=c.key;
+  element.removeAttribute('title')
+ }
+ for(const el of box.querySelectorAll('[title]'))el.removeAttribute('title');
+ box.onclick=e=>{
+  const target=e.target.closest('[data-cue]')||(!words&&e.target.closest('.row')?.querySelector('[data-cue]'));
+  if(target)jump(model.items[+target.dataset.cue])
+ };
+ function layout(){
+  const height=box.clientHeight;
+  box.style.paddingBlock=height/2+'px';
+  markWrappedSplits([...box.querySelectorAll('.splitPoint')])
+ }
+ const observer=new ResizeObserver(layout);observer.observe(box);
+ function reveal(c){
+  // Layout offsets stay stable during the dialog's opening scale animation.
+  const element=targets.get(c.part).element;
+  let y=element.offsetHeight/2;
+  for(let node=element;node&&node!==box;node=node.offsetParent)y+=node.offsetTop;
+  box.scrollTop=y-box.clientHeight/2
+ }
+ function render(ms){
+  const playing=audioReady&&!audio.paused&&!audio.ended;
+  box.classList.toggle('following',playing);
+  if(lastRevision!==model.revision){
+   lastRevision=model.revision;
+   if(ordered.some((line,k)=>line!==model.lines[k])){
+    const offset=box.scrollTop;
+    box.replaceChildren(...model.lines.map(l=>rows.get(l)));
+    box.scrollTop=offset;layout()
+   }
+   ordered=model.lines.slice()
+  }
+  const current=new Set();
+  for(const c of model.items){
+   const {row,node,element,state}=targets.get(c.part);
+   const started=c.part.t!=null&&ms>=c.part.t;
+   const singing=playing&&started&&ms<c.end;
+   const next=singing?2:started?1:0;
+   if(singing)current.add(row);
+   if(state===next&&(!singing||!gradient))continue;
+   const target=targets.get(c.part);target.state=next;
+   if(gradient)paintCue(target,singing?sweepFraction(ms,c.part.t,c.end):next);
+   else{
+    element.classList.toggle('upcoming',!started);
+    if(words)element.classList.toggle('sung',singing)
+   }
+   if(singing)node.setAttribute('aria-current','time');else node.removeAttribute('aria-current')
+  }
+  for(const row of previous)if(!current.has(row))row.classList.remove('playing');
+  for(const row of current)if(!previous.has(row))row.classList.add('playing');
+  previous=current
+ }
+ layout();reveal(model.home);
+ return {render,reveal,dispose:()=>observer.disconnect()}
 }
 function desktopTime(i,j,field){
  let length=duration();
@@ -123,17 +307,28 @@ function desktopTime(i,j,field){
  let limit=length||Infinity;
  const zoomButton=(id,name,sign)=>'<button id="'+id+'" aria-label="'+name+'" title="'+name+'" aria-keyshortcuts="'+(sign==='+'?'Plus':'-')+'">'+sign+'</button>';
  modal('Edit '+p.mode+' time',
-  '<section id="timeStudio"><div class="editCaption"><strong id="cueName"></strong><button id="homeCue">Original '+p.mode+'</button></div>'+
+  '<section id="timeStudio"><div class="studioWindow"><div id="studioLyrics" tabindex="0" aria-label="Lyrics preview"></div><button id="homeCue" hidden>To original '+p.mode+'</button></div>'+
   '<div class="editFields"><div>'+field('clock','Start time',null)+'</div><div><button id="autoEnd" title="Follow the next cue or song boundary">Auto</button>'+field('endClock','End time',null)+'</div></div>'+
   '<div id="timeViewport" tabindex="0" aria-label="Timing tracks"><canvas aria-hidden="true"></canvas><div id="timeClips"></div><div id="timeHead"></div></div>'+
   '<div class="editTools"><div class="zoomGroup">'+zoomButton('lessTime','Zoom out','−')+zoomButton('moreTime','Zoom in','+')+'</div>'+
+  '<div class="zoomGroup speedGroup"><select id="studioSpeed" aria-label="Playback speed">'+playbackRates.map(v=>'<option value="'+v+'">'+v+'×</option>').join('')+'</select>'+icon('keyboard_arrow_down')+'</div>'+
   '<button id="addLane">'+icon('add')+'Add track</button><small id="waveNotice"></small>'+
+  '<button id="cueClicks" role="switch" aria-checked="false" title="Play a high click at each line start and a lower click on other words">'+icon('hearing')+'Clicks<span class="switchTrack"></span></button>'+
   '<button id="timePlay" class="accent"></button><span id="timePosition" class="mono"></span></div></section>'+
   actions(button('clear','Clear')+primary('apply','Apply')));
  const studio=$('timeStudio'),view=$('timeViewport'),container=$('timeClips'),canvas=view.querySelector('canvas');
  const ctx=canvas.getContext('2d'),clock=$('clock'),endClock=$('endClock'),head=$('timeHead');
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
- const laneHeight=52,top=34;
+ const speed=$('studioSpeed');
+ speed.value=String(rate);
+ speed.onchange=()=>setRate(Number(speed.value));
+ const clicks=timingClicks(model);
+ const lyrics=timelineLyrics(model,jumpToCue);
+ const top=34;
+ let laneHeight=52;
+ const middle=()=>Math.ceil(tracks/2);
+ const laneY=k=>top+4+k*laneHeight+(k>=middle()?laneHeight-52:0);
+
  const nodes=new Map();
  let width=view.clientWidth||800;
  let scale=clamp(width/Math.max(1800,(home.end-home.part.t)*3),.02,1);
@@ -156,6 +351,9 @@ function desktopTime(i,j,field){
  function paint(){
   if(disposed)return;
   width=view.clientWidth||width;bounds();
+  const focus=!!peaks;
+  laneHeight=focus?(tracks<=3?76:62):52;
+  view.classList.toggle('voiceFocus',!!focus);
   view.style.height=(top+tracks*laneHeight+6)+'px';
   const h=view.clientHeight,dpr=window.devicePixelRatio||1;
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(h*dpr);
@@ -175,18 +373,14 @@ function desktopTime(i,j,field){
   }
   ctx.fillStyle=color('edge');ctx.globalAlpha=.55;
   for(let k=0;k<tracks;k++)ctx.fillRect(0,top+k*laneHeight-2,width,1);
-  if(peaks){
-   const samples=peaks.rate/(scale*1000);
-   const level=peaks.levels.filter(l=>l.step<=samples).at(-1)||peaks.levels[0];
-   const rate=peaks.rate/1000/level.step,mid=(top+h)/2,amp=(h-top)*.49;
-   ctx.fillStyle=color('accent');ctx.globalAlpha=.32;
-   for(let n=0;n<width;n++){
-    const a=Math.floor((left+n/scale)*rate),b=Math.ceil((left+(n+1)/scale)*rate);
-    if(a<0||a>=level.low.length)continue;
-    let min=0,max=0;
-    for(let k=a;k<b&&k<level.low.length;k++){min=Math.min(min,level.low[k]);max=Math.max(max,level.high[k])}
-    ctx.fillRect(n,mid-max*amp,1,Math.max(1,(max-min)*amp))
-   }
+  if(focus){
+   ctx.fillStyle=color('accent');ctx.globalAlpha=.77;
+   drawEnergy(ctx,peaks,width,left,1/scale,top+laneHeight*middle(),Math.min(92,laneHeight*tracks*.49))
+   const a=x(active.part.t),b=x(active.end);
+   ctx.fillStyle=color('accent');ctx.globalAlpha=.11;
+   ctx.fillRect(a,30,b-a,h-30);
+   ctx.globalAlpha=.94;
+   for(const edge of [a,b])ctx.fillRect(Math.round(edge),30,1,h-30)
   }
   ctx.globalAlpha=1;
   const visible=new Set();
@@ -208,7 +402,7 @@ function desktopTime(i,j,field){
    el.setAttribute('aria-pressed',String(c===active));
    el.title=c.part.text.trim()+' · '+time(c.part.t)+' – '+time(c.end);
    el.style.left=a+'px';el.style.width=Math.max(5,b-a-2)+'px';
-   el.style.top=(top+4+c.lane*laneHeight)+'px';
+   el.style.top=laneY(c.lane)+'px';
    el.style.setProperty('--indent',Math.max(0,-a+10)+'px')
   }
   for(const [c,el] of nodes)if(!visible.has(c)){el.remove();nodes.delete(c)}
@@ -218,7 +412,7 @@ function desktopTime(i,j,field){
  }
  function fields(typing=false){
   const a=active.part;
-  $('cueName').textContent=a.text.trim();
+
   $('homeCue').hidden=active===home;
   if(!typing){
    clock.value=a.t==null?'':time(a.t);
@@ -255,7 +449,12 @@ function desktopTime(i,j,field){
   click(input.id+'Now',()=>{input.value=time(position());typed(true)})
  }
  click('autoEnd',()=>{model.revise(active,active.part.t,null,true);fields();paint()});
- click('homeCue',()=>{select(home);center(home)});
+ function jumpToCue(c){
+  if(c.part.t==null)return;
+  select(c);center(c);
+  if(audioReady)seek(c.part.t,false)
+ }
+ click('homeCue',()=>{jumpToCue(home);lyrics.reveal(home)});
  click('addLane',()=>{tracks=Math.min(6,tracks+1);paint()});
  click('lessTime',()=>zoom(1/1.35));click('moreTime',()=>zoom(1.35));
  view.addEventListener('wheel',e=>{
@@ -297,7 +496,9 @@ function desktopTime(i,j,field){
    model.revise(c,t,d.manual);
    if(c.end!==d.end)model.revise(c,t,d.end)
   }else{
-   c.lane=clamp(d.lane+Math.round(dy/laneHeight),0,tracks-1);
+   const y=laneY(d.lane)+dy;
+   c.lane=d.lane;
+   for(let k=0;k<tracks;k++)if(Math.abs(y-laneY(k))<Math.abs(y-laneY(c.lane)))c.lane=k;
    const t=clamp(d.start+delta,0,Math.max(0,limit-(d.end-d.start)));
    const end=t+d.end-d.start;
    if(t===d.start&&!d.changed){paint();return}
@@ -329,7 +530,7 @@ function desktopTime(i,j,field){
  }
  function tick(){
   if(!dlg.open||!studio.isConnected)return dispose();
-  player();frame=requestAnimationFrame(tick)
+  player();lyrics.render(position());clicks.update();frame=requestAnimationFrame(tick)
  }
  click('timePlay',()=>{
   if(audio.paused&&(x(position())<0||x(position())>width))seek(active.part.t,false);
@@ -342,7 +543,7 @@ function desktopTime(i,j,field){
  click('apply',()=>{if(typed(true))save()});
  const observer=new ResizeObserver(paint);
  function dispose(){
-  disposed=true;cancelAnimationFrame(frame);observer.disconnect();
+  disposed=true;lyrics.dispose();clicks.dispose();cancelAnimationFrame(frame);observer.disconnect();
   audio.removeEventListener('loadedmetadata',ready);
   dlg.removeEventListener('keydown',key);dlg.removeEventListener('close',dispose)
  }
@@ -355,6 +556,7 @@ function desktopTime(i,j,field){
   length=duration();limit=length||Infinity;model.setLength(length);
   fields(true);paint();
   const file=currentMedia?.file;
+  $('cueClicks').disabled=!audioReady;
   notice.textContent=file?'Loading waveform…':'No audio';
   if(file)timelinePeaks(file).then(result=>{
    if(disposed)return;

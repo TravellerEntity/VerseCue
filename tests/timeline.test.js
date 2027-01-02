@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const src=n=>fs.readFileSync(path.join(__dirname,'../dist/'+n+'.js'),'utf8');
-const {makeTimeline,peakLevels,line,word}=new Function(src('formats')+'\n'+src('timeline')+'\nreturn {makeTimeline,peakLevels,line,word}')();
+const {makeTimeline,clickTimes,line,word}=new Function(src('formats')+'\n'+src('timeline')+'\nreturn {makeTimeline,clickTimes,line,word}')();
 test('initial interval partition uses the minimum lanes within the two to six limits',()=>{
  for(const count of [1,2,3,4,5,6,7,13]){
   const lines=Array.from({length:count},(_,i)=>line(String(i),100+i,900));
@@ -46,12 +46,62 @@ test('editing another word does not commit the proposed start of an untimed word
  assert.equal(project.lines[0].words[1].t,null);
  assert.equal(project.lines[0].words[0].manualEnd,250)
 });
-test('sample extrema survive across stereo channels and every zoom level',()=>{
- const channels=[new Float32Array(17003),new Float32Array(17003)];
- channels[0][42]=.5;channels[1][17002]=-.75;
- const peaks=peakLevels({length:17003,sampleRate:12000,numberOfChannels:2,getChannelData:c=>channels[c]});
- for(const level of peaks.levels){
-  assert.equal(level.high[Math.floor(42/level.step)],.5);
-  assert.equal(level.low[Math.floor(17002/level.step)],-.75)
+const {vocalEnvelope,drawEnergy}=new Function(src('timeline')+';return {vocalEnvelope,drawEnergy}')();
+test('vocal display attenuates bass without moving the center of a sung burst',()=>{
+ const signal=new Float32Array(12000);
+ for(let i=0;i<signal.length;i++)signal[i]=Math.sin(2*Math.PI*i*(i>=4800&&i<7200?1100:60)/12000);
+ const values=vocalEnvelope({numberOfChannels:1,length:signal.length,sampleRate:12000,getChannelData:()=>signal});
+ assert.equal(values.length,1000);
+ assert(values[500]>10*values[100]);
+ const loud=Array.from(values,(v,i)=>v>.5?i:-1).filter(i=>i>=0);
+ assert(Math.abs(loud[0]-400)<10&&Math.abs(loud.at(-1)-600)<10)
+});
+test('zoomed waveform keeps a consistent peak position across scales',()=>{
+ const values=new Float32Array(500);values[203]=1;
+ for(const step of [1/6,.5,1,3,8]){
+  let peak=0;
+  drawEnergy({fillRect(x,y,w,h){if(h===2)peak=x}},values,2000,100,step,1,1);
+  assert(Math.abs(peak*step+100-203)<=step)
+ }
+});
+test('timeline click tones follow line and word starts and merge simultaneous attacks',()=>{
+ const song={mode:'word',lines:[line('a b',100,null,[word('a ',100),word('b',250)]),line('c d',400,null,[word('c ',400),word('d',600)])]};
+ const model=makeTimeline(song,0,0,0,5000);
+ assert.deepEqual(clickTimes(model.items),[[100,true],[250,false],[400,true],[600,false]]);
+ model.revise(model.items[1],400,null);
+ assert.deepEqual(clickTimes(model.items),[[100,true],[400,true],[600,false]]);
+ song.mode='line';
+ assert.deepEqual(clickTimes(makeTimeline(song,0,0,0,5000).items),[[100,true],[400,true]])
+});
+test('applying a different timeline selection preserves the original editor cursor through reordering',()=>{
+ const project={mode:'line',cur:[1,0],lines:[line('one',0),line('two',1000),line('three',2000)]};
+ const model=makeTimeline(project,0,0,0,5000);
+ model.revise(model.items[2],500,null);
+ model.commit(model.items[2]);
+ assert.deepEqual(project.cur,[2,0]);
+ assert.equal(project.lines[project.cur[0]].text,'two')
+});
+test('click scheduler compensates for speed, skips duplicate frames, and silences pending notes',()=>{
+ for(const playbackRate of [.5,1,2]){
+  const bands=[],peaks=[],notes=[],toggle={setAttribute(){}},listeners={};
+  const audio={currentTime:1,volume:.8,playbackRate,readyState:4,addEventListener:(k,f)=>listeners[k]=f,removeEventListener:k=>delete listeners[k]};
+  const context={state:'running',currentTime:5,createBiquadFilter(){
+   const band={frequency:{},Q:{},gain:{setTargetAtTime(v){this.target=v}},connect(){}};
+   bands.push(band);return band
+  },createOscillator(){
+   const osc={frequency:{},connect(){},disconnect(){this.silent=true},start(at){this.at=at},stop(){}};
+   notes.push(osc);return osc
+  },createGain:()=>({gain:{setValueAtTime(){},linearRampToValueAtTime(v){peaks.push(v)},exponentialRampToValueAtTime(){}},connect(){}})};
+  const scheduler=new Function('audio','output','$','wordMode','prepareAudio','dlg','jumpTimer','pauseTimer',src('timeline')+';return timingClicks')(audio,{context,transport:{connect(){},disconnect(){}}},()=>toggle,()=>true,()=>{},{},null,null);
+  const control=scheduler({revision:1,items:[{part:{t:1020},index:0}]});
+  toggle.onclick();control.update();
+  assert.equal(notes.length,1);assert.equal(notes[0].at,5+.02/playbackRate);
+  listeners.seeking();assert(notes[0].silent);
+  assert.equal(peaks[0],.55*audio.volume);
+  assert.deepEqual(bands.map(b=>[b.type,b.frequency.value,b.gain.target]),[['peaking',880,-9],['peaking',1320,-9]]);
+  toggle.onclick();assert.deepEqual(bands.map(b=>b.gain.target),[0,0]);
+  toggle.onclick();assert.equal(bands.length,2);
+  control.dispose();assert.deepEqual(bands.map(b=>b.gain.target),[0,0]);
+  assert.deepEqual(Object.keys(listeners),[])
  }
 });

@@ -1,8 +1,6 @@
 #dialog:has(#timeStudio){width:min(990px,94vw);padding:24px 28px 22px}
 #dialog:has(#timeStudio) .buttons{margin-top:16px}
-.editCaption,.editTools,.zoomGroup{display:flex;align-items:center;gap:8px}
-.editCaption{padding:0 15px;border-radius:15px;background:var(--bg);min-height:50px}
-.editCaption strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;font-size:1.09rem}
+.editTools,.zoomGroup{display:flex;align-items:center;gap:8px}
 #homeCue,#autoEnd{color:var(--accent);font-size:.82rem;min-height:26px;padding:3px 10px}
 #autoEnd{position:absolute;right:0;top:11px;background:color-mix(in srgb,var(--accent) 13%,var(--btn))}
 #autoEnd[aria-pressed=false]{background:var(--btn);color:var(--text);outline:1px solid var(--edge)}
@@ -55,4 +53,47 @@
  .editFields{grid-template-columns:1fr;gap:0}
  .editTools{gap:4px}
  #timePosition{display:none}
+}
+#timeStudio .editTools{flex-wrap:wrap}
+
+.voiceFocus #timeClips .timeClip:not(.origin):not(.picked):not(:hover){
+ background:color-mix(in srgb,var(--btn) 70%,transparent)
+}
+.voiceFocus #timeClips .origin{background:color-mix(in srgb,var(--accent) 92%,transparent)}
+.studioWindow{position:relative;border-radius:18px;background:var(--bg);overflow:hidden}
+#studioLyrics{
+ position:relative;--row-height:clamp(52px,6.5vh,70px);
+ height:calc(5 * var(--row-height) + 14px);overflow:auto;overscroll-behavior:contain;
+ overflow-anchor:none;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;
+ mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)
+}
+#studioLyrics .row{display:block;min-height:var(--row-height);padding:0 18px;align-content:center;cursor:default}
+#studioLyrics .row.playing{background:transparent}
+#studioLyrics .row:after,#studioLyrics .row:before{display:none}
+#studioLyrics .lyric{padding-block:6px}
+#studioLyrics .word{display:inline-block;max-width:100%;cursor:default}
+#studioLyrics [data-cue]{cursor:pointer}
+#studioLyrics [data-cue]:hover{text-decoration:underline;text-decoration-color:var(--muted);text-underline-offset:4px}
+#studioLyrics .splitPart:has(.word){display:inline-block;position:relative;padding-inline-end:7px;max-width:100%;white-space:pre-wrap}
+#studioLyrics .splitPart:has(.word) .join{position:absolute;inset-inline-end:0;bottom:0;height:1lh}
+#studioLyrics.gradient .word .ink{position:relative;top:0}
+#studioLyrics.gradient.following .word .ink[aria-current="time"]{text-shadow:0 0 7px color-mix(in srgb,var(--accent) 36%,transparent)}
+@media(prefers-reduced-motion:no-preference){
+ #studioLyrics.gradient .word .ink{transition:top 110ms ease-in-out,text-shadow 110ms ease-in-out}
+ #studioLyrics.gradient.following .word .ink[aria-current="time"]{top:-1px}
+}
+#homeCue{position:absolute;top:9px;right:14px;z-index:2;background:var(--btn);border:1px solid var(--edge);padding:7px 13px;box-shadow:0 2px 10px #0003}
+.speedGroup{position:relative}
+#studioSpeed{appearance:none;min-height:36px;background:transparent;border:none;border-radius:24px;padding:0 29px 0 13px;font:600 .87rem "Noto Sans Mono",monospace}
+#studioSpeed option{background:var(--panel);color:var(--fg)}
+.speedGroup svg{pointer-events:none;position:absolute;right:7px;width:19px}
+#cueClicks{font-size:.875rem;min-height:38px;padding:0 3px;gap:8px}
+#cueClicks .switchTrack{scale:.84;transform-origin:left center;margin-right:-8px}
+@media(max-height:840px){
+ #dialog:has(#timeStudio){max-height:97dvh;padding-block:12px}
+ #dialog:has(#timeStudio) .panelrow{margin-bottom:5px}
+ #dialog:has(#timeStudio) .buttons,.editTools{margin-top:8px}
+ .editFields{margin-bottom:10px}
+ .editFields label{margin-block:8px 4px}
+ #autoEnd{top:4px}
 }

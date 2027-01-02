@@ -1667,9 +1667,10 @@ document.addEventListener('keydown',e=>{
 });
 click('playerAppearance',themeDialog);
 click('play',togglePlay);click('forward',()=>seek(position()+5000));click('rewind',()=>seek(position()-5000));
+const playbackRates=[.5,.75,1,1.25,1.5,1.75,2];
 click('speed',()=>{
 
- menu($('speed'),[.5,.75,1,1.25,1.5,1.75,2].map(v=>[v+'×',v===rate?'check':'',()=>setRate(v),v===rate?'accent':'']))
+ menu($('speed'),playbackRates.map(v=>[v+'×',v===rate?'check':'',()=>setRate(v),v===rate?'accent':'']))
 });
 click('next',()=>sync(1));click('prev',()=>sync(-1));
 for(const mode of ['line','word'])click(mode+'Mode',()=>{
