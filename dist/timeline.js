@@ -118,6 +118,30 @@ function makeTimeline(project,i,j,at,length){
  }
  calculate();
  tracks=assignTimelineLanes(items);
+ // Use stable cue keys, since changing a start can reorder the lines.
+ const opening=items.map(({part,lane,end})=>({t:part.t,end:part.end,manual:part.manualEnd,lane,resolved:end}));
+ const openingLines=structuredClone(lines);
+ function setLength(value){
+  if(length===value)return;
+  length=value;
+  // Loading audio can change automatic ends without a user edit.
+  const plan=timingPlan({mode:project.mode,lines:openingLines},length);
+  const order=new Map(original.map((l,k)=>[l,k]));
+  for(const c of items){
+   const row=plan[order.get(c.l)];
+   opening[c.key].resolved=words?row.ends[c.index]:row.end
+  }
+  calculate()
+ }
+ function changedCount(){
+  let count=0;
+  for(const c of items){
+   const before=opening[c.key],part=c.part;
+   if(part.t!==before.t||c.lane!==before.lane||c.end!==before.resolved||
+      (part.end??null)!==(before.end??null)||(part.manualEnd??null)!==(before.manual??null))count++
+  }
+  return count
+ }
  function revise(c,start,end,reset=false){
   const a=c.part,old=a.t,l=c.l;
   if(c===home)proposed=false;
@@ -181,7 +205,7 @@ function makeTimeline(project,i,j,at,length){
   project.lines=lines;
   project.cur=cursor?[lines.indexOf(original[cursor[0]]),cursor[1]]:[lines.indexOf(c.l),c.index]
  }
- return {get revision(){return revision},items,home,tracks,snapshot,restore,revise,commit,lines,missing,setLength(value){length=value;calculate()}}
+ return {get revision(){return revision},items,home,tracks,snapshot,restore,revise,commit,lines,missing,setLength,changedCount}
 }
 // Group simultaneous starts so a line accent wins over a word at the same time.
 function clickTimes(items){
@@ -389,7 +413,7 @@ function desktopTime(i,j,field){
  const zoomButton=(id,name,sign)=>'<button id="'+id+'" aria-label="'+name+'">'+sign+'</button>';
  modal('Edit '+p.mode+' time',
   '<section id="timeStudio"><div class="studioWindow"><div id="studioLyrics" tabindex="0" aria-label="Lyrics preview"></div><button id="homeCue" hidden>To original '+p.mode+'</button></div>'+
-  '<div class="editFields"><div>'+field('clock','Start time',null)+'</div><div><button id="autoEnd" title="Follow the next cue or song boundary">Auto</button>'+field('endClock','End time',null)+'</div></div>'+
+  '<div class="editFields"><div>'+field('clock','Start time',null)+'</div><div><button id="autoEnd" disabled>Reset to auto</button>'+field('endClock','End time',null)+'</div></div>'+
   '<div id="timeViewport" tabindex="0" aria-label="Timing tracks"><canvas aria-hidden="true"></canvas><div id="timeClips"></div><div id="timeHead"></div></div>'+
   '<div class="editTools"><div class="zoomGroup">'+zoomButton('lessTime','Zoom out','−')+zoomButton('moreTime','Zoom in','+')+'</div>'+
   '<div class="zoomGroup speedGroup"><select id="studioSpeed" aria-label="Playback speed">'+playbackRates.map(v=>'<option value="'+v+'">'+v+'×</option>').join('')+'</select>'+icon('keyboard_arrow_down')+'</div>'+
@@ -400,7 +424,7 @@ function desktopTime(i,j,field){
   actions(primary('apply','Save timings')));
  dlg.querySelector('.buttons').insertAdjacentHTML('afterbegin',
   '<div class="quick" style="margin-right:auto"><button id="timeUndo" aria-label="Undo" disabled>'+icon('undo')+
-  '</button><button id="timeRedo" aria-label="Redo" disabled>'+icon('redo')+'</button></div>');
+  '</button><button id="timeRedo" aria-label="Redo" disabled>'+icon('redo')+'</button></div><span id="timingCount" role="status"></span>');
  $('apply').dataset.tip='Apply';
  for(const [id,key] of Object.entries({timeUndo:'undo',timeRedo:'redo',timePlay:'play',lessTime:'zoomOut',moreTime:'zoomIn',apply:'apply'}))bindKeyTip($(id),key);
  const studio=$('timeStudio'),view=$('timeViewport'),container=$('timeClips'),canvas=view.querySelector('canvas');
@@ -541,6 +565,11 @@ function desktopTime(i,j,field){
   $('lessTime').disabled=scale<=.003;$('moreTime').disabled=scale>=6;
   player()
  }
+ function updateCount(){
+  const count=model.changedCount(),label=$('timingCount');
+  const text=count+' '+p.mode+(count===1?'':'s')+' changed';
+  if(label.textContent!==text)label.textContent=text
+ }
  function fields(typing=false){
   const a=active.part;
 
@@ -550,10 +579,8 @@ function desktopTime(i,j,field){
    endClock.value=a.manualEnd==null?'':time(a.manualEnd)
   }
   endClock.placeholder=active.end==null?'MM:SS.mmm':time(active.end);
-  const auto=$('autoEnd');
-  auto.textContent=a.manualEnd!=null?'Manual':a.end!=null?'Imported':'Auto';
-  auto.setAttribute('aria-pressed',String(a.manualEnd==null&&a.end==null));
-  auto.title=auto.textContent==='Auto'?'End follows timing automatically':'Reset to automatic end';
+  $('autoEnd').disabled=a.manualEnd==null;
+  updateCount();
   message('')
  }
  function select(c){
@@ -697,7 +724,7 @@ function desktopTime(i,j,field){
    for(let k=0;k<tracks;k++)if(Math.abs(y-laneY(k))<Math.abs(y-laneY(c.lane)))c.lane=k;
    const t=clamp(d.start+delta,0,Math.max(0,limit-(d.end-d.start)));
    const end=t+d.end-d.start;
-   if(t===d.start&&!d.changed){paint();return}
+   if(t===d.start&&!d.changed){updateCount();paint();return}
    d.changed=true;
    model.revise(c,t,d.manual==null?null:end);
    if(c.end!==end)model.revise(c,t,end)
@@ -713,7 +740,7 @@ function desktopTime(i,j,field){
    if(resume&&audioReady)playAudio();
    return
   }
-  if(drag.c&&drag.moved){settle(drag.c);record(drag.before);paint()}
+  if(drag.c&&drag.moved){settle(drag.c);record(drag.before);updateCount();paint()}
   if(!drag.c&&!drag.moved&&audioReady&&e.type==='pointerup')seek(toTime(e.clientX-view.getBoundingClientRect().left),false);
   drag=null;view.style.cursor=''
  }

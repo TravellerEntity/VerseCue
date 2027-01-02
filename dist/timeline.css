@@ -1,9 +1,10 @@
 #dialog:has(#timeStudio){width:min(990px,94vw);padding:24px 28px 22px}
-#dialog:has(#timeStudio) .buttons{margin-top:16px}
+#dialog:has(#timeStudio) .buttons{position:relative;margin-top:16px}
+#timingCount{position:absolute;left:50%;transform:translateX(-50%);color:var(--muted);font-size:.875rem;white-space:nowrap;font-variant-numeric:tabular-nums}
 .editTools,.zoomGroup{display:flex;align-items:center;gap:8px}
 #homeCue,#autoEnd{color:var(--accent);font-size:.82rem;min-height:26px;padding:3px 10px}
-#autoEnd{position:absolute;right:0;top:11px;background:color-mix(in srgb,var(--accent) 13%,var(--btn))}
-#autoEnd[aria-pressed=false]{background:var(--btn);color:var(--text);outline:1px solid var(--edge)}
+#autoEnd{position:absolute;right:0;top:11px;background:var(--btn);color:var(--text);outline:1px solid var(--edge);transition:opacity 100ms ease,visibility 0s}
+#autoEnd:disabled{opacity:0;visibility:hidden;pointer-events:none;transition-delay:0s,100ms}
 .editFields{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-bottom:19px}
 .editFields>div{position:relative;min-width:0}
 .editFields label{margin:15px 0 9px 3px}

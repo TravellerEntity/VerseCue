@@ -207,3 +207,38 @@ test('ruler and handle scrubs keep the camera fixed and restore playback on rele
   assert.equal(head.classList.size,0)
  }
 });
+test('line count tracks distinct edits, lane moves, reset, undo and redo',()=>{
+ const model=makeTimeline({mode:'line',lines:[line('a',100,300),line('b',400)]},0,0,0,1000);
+ const [a,b]=model.items;
+ assert.equal(model.changedCount(),0);
+ model.revise(b,400,800);
+ model.revise(b,400,900);
+ assert.equal(model.changedCount(),1);
+ const before=model.snapshot(a);
+ a.lane=1;
+ assert.equal(model.changedCount(),2);
+ const after=model.snapshot(a);
+ model.restore(before);
+ assert.equal(model.changedCount(),1);
+ model.restore(after);
+ assert.equal(model.changedCount(),2);
+ model.revise(b,400,null,true);
+ assert.equal(model.changedCount(),1);
+ model.restore(before);
+ assert.equal(model.changedCount(),0)
+});
+test('word count includes linked and automatic end changes but excludes metadata loading',()=>{
+ const words=[word('a ',100,200),word('b ',200),word('c',300)];
+ const model=makeTimeline({mode:'word',lines:[line('a b c',100,null,words)]},0,1,0,0);
+ const [,b,c]=model.items;
+ const before=model.snapshot(b);
+ model.revise(b,250,null);
+ model.setLength(900);
+ assert.equal(model.changedCount(),2);
+ model.restore(before);
+ assert.equal(model.changedCount(),0);
+ model.revise(c,350,null);
+ assert.equal(model.changedCount(),2);
+ model.revise(c,300,null);
+ assert.equal(model.changedCount(),0)
+});
