@@ -181,13 +181,15 @@ const cloud=(()=>{
    const q=normalize(input.value),matches=source.filter(s=>normalize(s.title+' '+s.artist).includes(q));
    rows.innerHTML=matches.map((s,i)=>{
     const other=target.find(t=>t.id===s.id);
-    const deviceDate=upload?s.changed:other?.changed;
-    const driveDate=upload?other?.changed:s.changed;
-    const also=!other?'':driveDate===deviceDate?'Up to date':
-     driveDate>deviceDate?'Newer in Drive':'Newer on device';
+    let comparison='';
+    if(other){
+     if(s.changed===other.changed)comparison='<small class="also current">Up to date</small>';
+     else if(s.changed>other.changed)comparison='<small class="also newest">Newest version</small>';
+     else comparison='<small class="also older">'+(upload?'Newer in Drive':'Newer on device')+'</small>'
+    }
     const track='<span class="track"><strong class="cut">'+esc(s.title)+'</strong>'+
      (s.artist?'<small class="cut">'+esc(s.artist)+'</small>':'')+'<small>Updated '+stamp(s.changed)+'</small>'+
-     (also?'<small class="also">'+also+'</small>':'')+'</span>';
+     comparison+'</span>';
     if(upload)return button('transfer'+i,track+'<span class="transferAction">'+icon('arrow_upward')+'Upload</span>','','choice');
     return '<div class="choice driveRow">'+track+'<div class="driveActions">'+
      '<button id="transfer'+i+'" class="primary" aria-label="Download '+esc(s.title)+'" title="Download">'+icon('download')+'</button>'+

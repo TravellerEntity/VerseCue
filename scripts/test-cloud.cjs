@@ -94,10 +94,10 @@ async function main(browser){
  assert.equal(files.length,1);
  const id=files[0].appProperties.projectId;
  assert.equal(files[0].appProperties.editedAt,String(edited));
- for(const [delta,label] of [[1,'Newer in Drive'],[-1,'Newer on device'],[0,'Up to date']]){
+ for(const [delta,driveLabel,localLabel] of [[1,'Newest version','Newer in Drive'],[-1,'Newer on device','Newest version'],[0,'Up to date','Up to date']]){
   files[0].appProperties.editedAt=String(edited+delta);
   await a.click('retryCloud');
-  for(const tab of ['driveTab','localTab']){
+  for(const [tab,label] of [['driveTab',driveLabel],['localTab',localLabel]]){
    await a.click(tab);
    assert.equal(await a.page.locator('#cloudRows .also').innerText(),label)
   }

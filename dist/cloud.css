@@ -23,7 +23,10 @@ html[data-theme] #cloudOverlay::backdrop{background:#05090f88;backdrop-filter:bl
 #cloudSettings{margin-left:auto}
 .cloudStatus,.copyInfo{padding:15px;border-radius:16px;background:var(--bg);margin:14px 0;overflow-wrap:anywhere}
 .cloudStatus{display:flex;align-items:center;gap:15px}
-.cloudStatus svg,.copyInfo small,#cloudRows .also,.transferAction{color:var(--accent)}
+.cloudStatus svg,.copyInfo small,#cloudRows .also.newest,.transferAction{color:var(--accent)}
+#cloudRows .also.older{color:var(--bad)}
+#cloudRows .also.current{color:white}
+:root[data-theme=light] #cloudRows .also.current{color:black}
 .cloudStatus p,.copyInfo p,#direction{font-size:.88rem}
 .copyInfo strong{display:block;margin:4px 0}
 #direction{margin:14px 0 10px}
