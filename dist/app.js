@@ -1799,8 +1799,19 @@ function showKeyTip(el){
  keyTip.innerHTML=el.id==='editMode'?'Switch to '+modeLabel(el.dataset.targetMode):esc(el.getAttribute('aria-label'))+keycaps(el.dataset.shortcut||el.id);
  keyTip.hidden=false;
  const r=el.getBoundingClientRect();
- keyTip.style.left=Math.max(6,Math.min(innerWidth-keyTip.offsetWidth-6,r.left+(r.width-keyTip.offsetWidth)/2))+'px';
- keyTip.style.top=(r.top<innerHeight/2?r.bottom+6:r.top-keyTip.offsetHeight-6)+'px'
+ // A modal can establish its own containing block. Anchor the tip explicitly
+ // to its scrollable padding box, keeping viewport coordinates outside it.
+ const modalHost=host!==document.body;
+ const box=modalHost?host.getBoundingClientRect():{left:0,top:0};
+ const left=modalHost?box.left+host.clientLeft:0;
+ const top=modalHost?box.top+host.clientTop:0;
+ const width=modalHost?host.clientWidth:innerWidth;
+ const height=modalHost?host.clientHeight:innerHeight;
+ Object.assign(keyTip.style,{position:modalHost?'absolute':'fixed',left:'0px',top:'0px',width:'max-content'});
+ const x=Math.max(6,Math.min(width-keyTip.offsetWidth-6,r.left-left+(r.width-keyTip.offsetWidth)/2));
+ const y=r.top-top<height/2?r.bottom-top+6:r.top-top-keyTip.offsetHeight-6;
+ keyTip.style.left=(x+(modalHost?host.scrollLeft:0))+'px';
+ keyTip.style.top=(y+(modalHost?host.scrollTop:0))+'px'
 }
 function bindKeyTip(el,id=el.id){
  el.dataset.shortcut=id;
