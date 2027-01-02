@@ -397,10 +397,11 @@ function desktopTime(i,j,field){
   '<button id="cueClicks" role="switch" aria-checked="false" title="Play a high click at each line start and a lower click on other words">'+icon('hearing')+'Clicks<span class="switchTrack"></span></button>'+
   '<button id="timeFollow" aria-pressed="false">'+icon('edit_audio')+'Follow song</button>'+
   '<button id="timePlay" class="accent"></button><span id="timePosition" class="mono"></span></div></section>'+
-  actions(button('clear','Clear '+p.mode+' timing')+primary('apply','Apply')));
+  actions(primary('apply','Save timings')));
  dlg.querySelector('.buttons').insertAdjacentHTML('afterbegin',
   '<div class="quick" style="margin-right:auto"><button id="timeUndo" aria-label="Undo" disabled>'+icon('undo')+
   '</button><button id="timeRedo" aria-label="Redo" disabled>'+icon('redo')+'</button></div>');
+ $('apply').dataset.tip='Apply';
  for(const [id,key] of Object.entries({timeUndo:'undo',timeRedo:'redo',timePlay:'play',lessTime:'zoomOut',moreTime:'zoomIn',apply:'apply'}))bindKeyTip($(id),key);
  const studio=$('timeStudio'),view=$('timeViewport'),container=$('timeClips'),canvas=view.querySelector('canvas');
  const ctx=canvas.getContext('2d'),clock=$('clock'),endClock=$('endClock'),head=$('timeHead');
@@ -648,10 +649,27 @@ function desktopTime(i,j,field){
   if(!e.repeat||id!=='timePlay')$(id).click()
  }
  dlg.addEventListener('keydown',key);
+ // Scrubbing owns the pointer until release, even outside the ruler.
+ // Pause the clock while held so seeks are immediate and stay under the pointer.
+ function scrubTo(e){
+  const rect=view.getBoundingClientRect();
+  const px=clamp((e.clientX-rect.left)*width/rect.width,0,width);
+  const at=clamp(toTime(px),0,duration());
+  if(at!==drag.at){drag.at=at;seek(at,false);player()}
+ }
  view.onpointerdown=e=>{
   if(e.button!==0||drag)return;
   stopFollowing();motion=null;
   e.preventDefault();view.focus({preventScroll:true});
+  const rect=view.getBoundingClientRect();
+  if(audioReady&&(e.target===head||e.clientY-rect.top<top*rect.height/view.clientHeight)){
+   drag={id:e.pointerId,scrubbing:true,resume:!audio.paused&&!pauseTimer};
+   view.setPointerCapture(e.pointerId);
+   view.style.cursor='ew-resize';
+   head.classList.add('held');
+   if(!audio.paused)audio.pause();
+   scrubTo(e);return
+  }
   const node=e.target.closest('.timeClip'),c=node&&items[+node.dataset.key];
   if(c)select(c);
   const edge=e.target.dataset.edge;
@@ -662,6 +680,7 @@ function desktopTime(i,j,field){
  view.onpointermove=e=>{
   const d=drag;
   if(!d||d.id!==e.pointerId)return;
+  if(d.scrubbing){scrubTo(e);return}
   const dx=e.clientX-d.px,dy=e.clientY-d.py;
   if(!d.moved&&Math.hypot(dx,dy)<3)return;
   d.moved=true;
@@ -687,6 +706,13 @@ function desktopTime(i,j,field){
  };
  function release(e){
   if(!drag||e.pointerId!==drag.id)return;
+  if(drag.scrubbing){
+   if(e.type==='pointerup')scrubTo(e);
+   const resume=drag.resume;
+   drag=null;view.style.cursor='';head.classList.remove('held');
+   if(resume&&audioReady)playAudio();
+   return
+  }
   if(drag.c&&drag.moved){settle(drag.c);record(drag.before);paint()}
   if(!drag.c&&!drag.moved&&audioReady&&e.type==='pointerup')seek(toTime(e.clientX-view.getBoundingClientRect().left),false);
   drag=null;view.style.cursor=''
@@ -735,10 +761,10 @@ function desktopTime(i,j,field){
  function save(){
   closeDialog();change(()=>model.commit(active))
  }
- click('clear',()=>{model.revise(active,null,null);save()});
  click('apply',()=>{if(typed(true))save()});
  const observer=new ResizeObserver(paint);
  function dispose(){
+  if(drag?.scrubbing)release({pointerId:drag.id});
   past.length=future.length=0;typing=null;
   if(dlg.contains(keyTip)){hideKeyTip();document.body.append(keyTip)}
   disposed=true;lyrics.dispose();clicks.dispose();cancelAnimationFrame(frame);observer.disconnect();

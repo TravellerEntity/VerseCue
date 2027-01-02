@@ -976,7 +976,7 @@ function editTime(i,j){
  if(!compact.matches)return desktopTime(i,j,field);
  const part=target(i,j),at=position(),preview=timePreview(i,j);
  modal('Edit '+p.mode+' time',field('clock','Start time',part.t??at)+field('endClock','End time',part.manualEnd)+
-  actions(button('clear','Clear '+p.mode+' timing')+primary('apply','Apply')));
+  actions(primary('apply','Save timings')));
  dlg.querySelector('.panelrow').after(preview);
  const refreshHint=()=>{$('endClock').placeholder=endHint(i,j,parseTime($('clock').value))};
  $('clock').oninput=refreshHint;
@@ -993,7 +993,6 @@ function editTime(i,j){
    else part.manualEnd=end
   })
  }
- click('clear',()=>commit(null,null));
  click('apply',()=>{
   const start=parseTime($('clock').value),raw=$('endClock').value.trim(),end=parseTime(raw);
   if(!Number.isSafeInteger(start)||start<0||duration()&&start>=duration())return message('Enter a valid start time within the song.');
@@ -1497,7 +1496,7 @@ function commitJump(){
 function updateModalAudio(){
  if(!output)return;
  const {context,gain,filter}=output;
- const open=dlg.open&&!dlg.querySelector?.('#timeStudio');
+ const open=dlg.open&&!dlg.querySelector?.('#timeStudio, .timePreview');
  if(output.open===open)return;
  output.open=open;
  const now=context.currentTime,nyquist=context.sampleRate/2;
@@ -1796,7 +1795,7 @@ function showKeyTip(el){
  tipOwner=el;
  const host=el.closest('dialog')||document.body;
  if(keyTip.parentNode!==host)host.append(keyTip);
- keyTip.innerHTML=el.id==='editMode'?'Switch to '+modeLabel(el.dataset.targetMode):esc(el.getAttribute('aria-label'))+keycaps(el.dataset.shortcut||el.id);
+ keyTip.innerHTML=el.id==='editMode'?'Switch to '+modeLabel(el.dataset.targetMode):esc(el.dataset.tip||el.getAttribute('aria-label')||el.textContent)+keycaps(el.dataset.shortcut||el.id);
  keyTip.hidden=false;
  const r=el.getBoundingClientRect();
  // A modal can establish its own containing block. Anchor the tip explicitly
@@ -1889,7 +1888,7 @@ function help(overAppearance=false){
 
   <h3>4. Check your timing in <strong>${modeLabel('Edit mode')}</strong></h3>
   <p>Drag the playback bar back a few seconds and press <strong>Play</strong>. Watch for each line or word to light up just as you hear it.</p>
-  <p>To make a correction, pause the song and tap the line or word you want to change. Tap the time beside the line, change the start or end time and tap <strong>Apply</strong>. Play that part again to check your timing.</p>
+  <p>To make a correction, pause the song and tap the line or word you want to change. Tap the time beside the line, change the start or end time and tap <strong>Save timings</strong>. Play that part again to check your timing.</p>
 
   <h3>5. Export your lyrics</h3>
   <p>Tap <strong>Export</strong> and choose a file format under <strong>Lyrics</strong>. For example, choose <strong>LRC</strong> to save the start time of each line or <strong>Enhanced LRC</strong> to save the timing of each word. Enhanced LRC is available in <strong>${modeLabel('Word mode')}</strong>. Tap <strong>Download</strong>.</p>
@@ -1919,9 +1918,9 @@ function help(overAppearance=false){
   <p>If a word starts and ends too late, drag the middle of its block to the left. This moves both times by the same amount. If it starts on time but stays lit too long, drag just the right edge to the left. Drag the left edge to change only the start time.</p>
   <p>You can also type a time in either box or pause the song and tap <strong>Use player time</strong> beside the box you want to change.</p>
   <p>When the end time is set to <strong>Auto</strong>, Verspin usually ends a word when the next one starts. Dragging the right edge sets a <strong>Manual</strong> end time. Tap <strong>Manual</strong> or <strong>Imported</strong> beside <strong>End time</strong> to let Verspin work it out again.</p>
-  <p>Drag the background or scroll to move along the song. To zoom in or out, tap <strong>+</strong> or <strong>−</strong> below the timeline, press ${keycaps('zoomIn')} or ${keycaps('zoomOut')}, or hold ${keycaps('zoomMod')} while you scroll.</p>
+  <p>Drag the playhead or the time ruler to seek. Drag the background below the ruler or scroll to move along the song. To zoom in or out, tap <strong>+</strong> or <strong>−</strong> below the timeline, press ${keycaps('zoomIn')} or ${keycaps('zoomOut')}, or hold ${keycaps('zoomMod')} while you scroll.</p>
   <p>If two lines overlap, drag one block up or down to another track so you can see both. Tap <strong>Add track</strong> if you need more room. You can have up to six tracks.</p>
-  <p>Tap <strong>Apply</strong> to keep all the timing changes you made, or <strong>Cancel</strong> to discard them. Moving a line to an earlier start time can change its place in the lyrics. Moving it straight up or down won’t. When you close the timeline, the tracks disappear and the lyrics go back to a single list.</p>
+  <p>Tap <strong>Save timings</strong> to keep all the timing changes you made, or <strong>Cancel</strong> to discard them. Moving a line to an earlier start time can change its place in the lyrics. Moving it straight up or down won’t. When you close the timeline, the tracks disappear and the lyrics go back to a single list.</p>
 
   <hr style="margin-block:20px">
   <h3 id="appearanceGuide">Appearance</h3>
@@ -1954,7 +1953,7 @@ function help(overAppearance=false){
 const drawer=$('drawer');
 // Observe native Escape dismissals too.
 const modalObserver=new MutationObserver(updateModalAudio);
-modalObserver.observe(dlg,{attributeFilter:['open']});
+modalObserver.observe(dlg,{attributeFilter:['open'],childList:true});
 function placeSong(){
  closePop();
  $(compact.matches?'mobileSong':'barSong').append($('song'))

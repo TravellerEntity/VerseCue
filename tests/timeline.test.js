@@ -179,3 +179,31 @@ test('the six-track limit reclaims pauses before overlapping any clips',()=>{
   if(a!==b&&a.lane===b.lane)assert.ok(a.end<=b.part.t||b.end<=a.part.t)
  }
 });
+test('ruler and handle scrubs keep the camera fixed and restore playback on release',()=>{
+ const code=src('timeline');
+ const handlers=code.slice(code.indexOf(' function scrubTo('),code.indexOf(' function player()'));
+ const setup=new Function('view','head','audio','seek',`
+  let drag=null,motion=null,left=1200;
+  const width=800,top=34,audioReady=true,pauseTimer=null;
+  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),duration=()=>8000,toTime=x=>left+10*x;
+  const player=()=>{},stopFollowing=()=>{},playAudio=()=>audio.paused=false;
+ `+handlers+'return ()=>left');
+ for(const paused of [true,false]){
+  const seeks=[],audio={paused,pause(){this.paused=true}};
+  const view={style:{},clientHeight:130,focus(){},setPointerCapture(){},
+   getBoundingClientRect:()=>({left:100,top:200,width:800,height:130})};
+  const head={classList:new Set()};
+  head.classList.remove=head.classList.delete;
+  const camera=setup(view,head,audio,(t,scroll)=>{assert.equal(scroll,false);seeks.push(t)});
+  const event={target:paused?head:view,button:0,pointerId:3,clientX:200,clientY:paused?236:209,preventDefault(){}};
+  view.onpointerdown(event);
+  assert.ok(audio.paused&&head.classList.has('held'));
+  view.onpointermove({...event,pointerId:4,clientX:300});
+  view.onpointermove({...event,clientX:400,clientY:320});
+  view.onpointerup({...event,type:'pointerup',clientX:950});
+  assert.deepEqual(seeks,[2200,4200,8000]);
+  assert.equal(camera(),1200);
+  assert.equal(audio.paused,paused);
+  assert.equal(head.classList.size,0)
+ }
+});

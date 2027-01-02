@@ -13,8 +13,11 @@
 #timeViewport{position:relative;overflow:hidden;border-radius:17px;background:var(--bg);isolation:isolate;touch-action:none;cursor:grab;user-select:none;box-shadow:inset 0 0 0 1px var(--border)}
 #timeViewport:after{content:"";position:absolute;inset:0;z-index:9;pointer-events:none;background:linear-gradient(90deg,var(--bg),transparent 3.5%,transparent 96.5%,var(--bg))}
 #timeViewport canvas{pointer-events:none}
-#timeHead{position:absolute;top:24px;bottom:0;width:2px;background:white;z-index:7;pointer-events:none;box-shadow:0 0 3px #0004}
-#timeHead:before{content:"";position:absolute;left:-4px;top:-2px;width:10px;height:10px;background:inherit;clip-path:polygon(0 0,100% 0,100% 50%,50% 100%,0 50%);border-radius:2px}
+#timeHead{position:absolute;top:24px;bottom:0;width:2px;background:white;transition:background-color 110ms ease;z-index:7;pointer-events:none;box-shadow:0 0 3px #0004}
+#timeHead:before{content:"";position:absolute;left:-4px;top:-2px;width:10px;height:10px;background:inherit;clip-path:polygon(0 0,100% 0,100% 50%,50% 100%,0 50%);border-radius:2px;transition:transform 110ms ease}
+#timeHead:after{content:"";position:absolute;top:-8px;left:-11px;width:24px;height:22px;pointer-events:auto;cursor:ew-resize}
+#timeHead:is(:hover,.held){background-color:var(--accent)}
+#timeHead:is(:hover,.held):before{transform:scale(1.3)}
 #timeClips .timeClip{
  position:absolute;display:flex;justify-content:flex-start;gap:0;overflow:hidden;min-width:0;min-height:0;height:40px;
  padding:0;border-radius:10px;cursor:grab;container-type:inline-size;
@@ -43,6 +46,7 @@
 #timePlay{background:var(--btn);width:73px;height:42px;border-radius:999px}
 #timePlay svg{height:62%;width:auto;aspect-ratio:1}
 #timeFollow{background:var(--btn);min-height:38px;border:1px solid var(--edge);font-size:.875rem;min-width:145px}
+#timeFollow[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
 #timeFollow svg{width:20px;height:20px}
 @media(max-width:805px){
  #dialog:has(#timeStudio){padding:18px}
@@ -65,7 +69,7 @@
 .voiceFocus #timeClips .origin{background:color-mix(in srgb,var(--accent) 92%,transparent)}
 .studioWindow{position:relative;border-radius:18px;background:var(--bg);overflow:hidden}
 #studioLyrics{
- position:relative;--row-height:clamp(52px,6.5vh,70px);
+ position:relative;--row-height:clamp(46px,5.6vh,60px);
  --preview-height:calc(5 * var(--row-height) + 14px - var(--added-tracks-height,0px));
  height:var(--preview-height);padding-block:calc(var(--preview-height) / 2);overflow:auto;overscroll-behavior:contain;
  overflow-anchor:none;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;
@@ -74,7 +78,7 @@
 #studioLyrics .row{display:block;min-height:var(--row-height);padding:0 18px;align-content:center;cursor:default}
 #studioLyrics .row.playing{background:transparent}
 #studioLyrics .row:after,#studioLyrics .row:before{display:none}
-#studioLyrics .lyric{padding-block:6px}
+#studioLyrics .lyric{padding-block:4px}
 #studioLyrics .word{display:inline-block;max-width:100%;cursor:default}
 #studioLyrics [data-cue]{cursor:pointer}
 #studioLyrics [data-cue]:hover{text-decoration:underline;text-decoration-color:var(--muted);text-underline-offset:4px}
