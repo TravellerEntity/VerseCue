@@ -238,7 +238,9 @@ function timingClicks(model){
   for(const event of resetEvents)audio.removeEventListener(event,stop)
  }}
 }
-function timelineLyrics(model,jump){
+function timelineLyrics(model,jump,release){
+ let groups=[],focus=null,slide=null,expected=0;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const box=$('studioLyrics'),words=wordMode(),rows=new Map(),targets=new Map();
  let ordered=[],previous=new Set(),lastRevision=-1;
  box.classList.toggle('gradient',gradient);
@@ -259,11 +261,17 @@ function timelineLyrics(model,jump){
   element.removeAttribute('title')
  }
  for(const el of box.querySelectorAll('[title]'))el.removeAttribute('title');
+ box.addEventListener('wheel',release,{passive:true});
+ box.addEventListener('pointerdown',release);
+ box.addEventListener('scroll',()=>{
+  if(Math.abs(box.scrollTop-expected)>.5)release()
+ });
  box.onclick=e=>{
   const target=e.target.closest('[data-cue]')||(!words&&e.target.closest('.row')?.querySelector('[data-cue]'));
   if(target)jump(model.items[+target.dataset.cue])
  };
  function layout(){
+  focus=slide=null;
   const height=box.clientHeight;
   box.style.paddingBlock=height/2+'px';
   markWrappedSplits([...box.querySelectorAll('.splitPoint')])
@@ -274,7 +282,23 @@ function timelineLyrics(model,jump){
   const element=targets.get(c.part).element;
   let y=element.offsetHeight/2;
   for(let node=element;node&&node!==box;node=node.offsetParent)y+=node.offsetTop;
-  box.scrollTop=y-box.clientHeight/2
+  box.scrollTop=y-box.clientHeight/2;expected=box.scrollTop
+ }
+ function follow(ms,instant){
+  const group=playingGroup(groups,ms)||groups.findLast(g=>g.t<=ms)||groups[0];
+  if(!group)return;
+  const now=performance.now();
+  if(instant||group!==focus){
+   focus=group;
+   const from=box.scrollTop;
+   const to=(group.top.offsetTop+group.bottom.offsetTop+group.bottom.offsetHeight-box.clientHeight)/2;
+   slide={from,to,start:now}
+  }
+  if(!slide)return;
+  const t=instant||reduced.matches?1:Math.min(1,(now-slide.start)/220);
+  box.scrollTop=slide.to+(slide.from-slide.to)*(1-t)**3;
+  expected=box.scrollTop;
+  if(t===1)slide=null
  }
  function render(ms){
   const playing=audioReady&&!audio.paused&&!audio.ended;
@@ -286,7 +310,10 @@ function timelineLyrics(model,jump){
     box.replaceChildren(...model.lines.map(l=>rows.get(l)));
     box.scrollTop=offset;layout()
    }
-   ordered=model.lines.slice()
+   ordered=model.lines.slice();
+   const indices=new Map(ordered.map((l,i)=>[l,i]));
+   groups=playbackGroups(model.items.map(c=>({row:rows.get(c.l),i:indices.get(c.l),t:c.part.t,end:c.end})).sort((a,b)=>a.t-b.t));
+   focus=slide=null;expected=box.scrollTop
   }
   const current=new Set();
   for(const c of model.items){
@@ -309,8 +336,17 @@ function timelineLyrics(model,jump){
   previous=current
  }
  layout();reveal(model.home);
- return {render,reveal,dispose:()=>observer.disconnect()}
+ return {render,reveal,follow,dispose:()=>observer.disconnect()}
 }
+// Interpolate the visible time span so a zoom anchor stays under the pointer.
+function timelineFrame(motion,now){
+ const t=Math.min(1,Math.max(0,(now-motion.start)/motion.duration));
+ const remaining=(1-t)**3;
+ return {left:motion.to+(motion.from-motion.to)*remaining,
+  scale:1/(1/motion.scale+(1/motion.initial-1/motion.scale)*remaining),done:t===1}
+}
+function followLeft(ms,width,scale){return ms-width*.2/scale}
+
 function desktopTime(i,j,field){
  let length=duration();
  const model=makeTimeline(p,i,j,position(),length);
@@ -331,6 +367,7 @@ function desktopTime(i,j,field){
   '<div class="zoomGroup speedGroup"><select id="studioSpeed" aria-label="Playback speed">'+playbackRates.map(v=>'<option value="'+v+'">'+v+'×</option>').join('')+'</select>'+icon('keyboard_arrow_down')+'</div>'+
   '<button id="addLane">'+icon('add')+'Add track</button><small id="waveNotice"></small>'+
   '<button id="cueClicks" role="switch" aria-checked="false" title="Play a high click at each line start and a lower click on other words">'+icon('hearing')+'Clicks<span class="switchTrack"></span></button>'+
+  '<button id="timeFollow" aria-pressed="false">'+icon('edit_audio')+'Follow song</button>'+
   '<button id="timePlay" class="accent"></button><span id="timePosition" class="mono"></span></div></section>'+
   actions(button('clear','Clear '+p.mode+' timing')+primary('apply','Apply')));
  dlg.querySelector('.buttons').insertAdjacentHTML('afterbegin',
@@ -344,7 +381,22 @@ function desktopTime(i,j,field){
  speed.value=String(rate);
  speed.onchange=()=>setRate(Number(speed.value));
  const clicks=timingClicks(model);
- const lyrics=timelineLyrics(model,jumpToCue);
+ let following=false,motion=null;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const lyrics=timelineLyrics(model,jumpToCue,stopFollowing);
+ function setFollowing(on){
+  following=on;
+  const button=$('timeFollow');
+  button.setAttribute('aria-pressed',String(on));
+  button.innerHTML=on?icon('visibility')+'Stop':icon('edit_audio')+'Follow song';
+  if(on){
+   motion=null;
+   const at=position();
+   lyrics.render(at);lyrics.follow(at,true);paint()
+  }
+ }
+ function stopFollowing(){if(following)setFollowing(false)}
+ click('timeFollow',()=>setFollowing(!following));
  const top=34;
  let laneHeight=52;
  const middle=()=>Math.ceil(tracks/2);
@@ -356,28 +408,36 @@ function desktopTime(i,j,field){
  let left=(home.part.t+home.end)/2-width/scale/2;
  const x=t=>(t-left)*scale;
  const toTime=px=>Math.round(left+px/scale);
- function bounds(){
+ function bounded(value,zoom){
   const last=length||items.reduce((end,c)=>Math.max(end,c.end||0),position())+30000;
-  left=clamp(left,-width*.45/scale,Math.max(-width*.45/scale,last-width*.55/scale))
+  return clamp(value,-width*.45/zoom,Math.max(-width*.45/zoom,last-width*.2/zoom))
+ }
+ function glide(to,targetScale=scale,duration=240){
+  stopFollowing();
+  to=bounded(to,targetScale);
+  if(reduced.matches){motion=null;left=to;scale=targetScale;paint();return}
+  motion={from:left,to,initial:scale,scale:targetScale,start:performance.now(),duration}
  }
  function center(c){
-  left=c.part.t-width/scale*.5+Math.min((c.end-c.part.t)/2,width/scale*.3);
-  paint()
+  glide(c.part.t-width/scale*.5+Math.min((c.end-c.part.t)/2,width/scale*.3))
  }
  function zoom(factor,px=width/2){
-  const fixed=left+px/scale;
-  scale=clamp(scale*factor,.003,6);
-  left=fixed-px/scale;paint()
+  const target=clamp((motion?.scale??scale)*factor,.003,6);
+  glide(left+px/scale-px/target,target,150)
  }
  function paint(){
   if(disposed)return;
-  width=view.clientWidth||width;bounds();
+  width=view.clientWidth||width;
+  left=following?followLeft(position(),width,scale):bounded(left,scale);
   const focus=!!peaks;
   laneHeight=focus?(tracks<=3?76:62):52;
   view.classList.toggle('voiceFocus',!!focus);
   view.style.height=(top+tracks*laneHeight+6)+'px';
   const h=view.clientHeight,dpr=window.devicePixelRatio||1;
-  canvas.width=Math.round(width*dpr);canvas.height=Math.round(h*dpr);
+  const pixels=Math.round(width*dpr),rows=Math.round(h*dpr);
+  if(canvas.width!==pixels||canvas.height!==rows){
+   canvas.width=pixels;canvas.height=rows
+  }else ctx.clearRect(0,0,width+1,h+1);
   ctx.setTransform(dpr,0,0,dpr,0,0);
   const style=getComputedStyle(view),color=name=>style.getPropertyValue('--'+name);
   const step=[1,2,5,10,20,50,100,200,250,500,1000,2000,5000,10000,15000,30000,60000,120000].find(n=>n*scale>=89)||120000;
@@ -421,7 +481,10 @@ function desktopTime(i,j,field){
    el.classList.toggle('origin',c===home);
    el.classList.toggle('picked',c===active);
    el.setAttribute('aria-pressed',String(c===active));
-   el.title=c.part.text.trim()+' · '+time(c.part.t)+' – '+time(c.end);
+   if(el.dataset.revision!==String(model.revision)){
+    el.dataset.revision=model.revision;
+    el.title=c.part.text.trim()+' · '+time(c.part.t)+' – '+time(c.end)
+   }
    el.style.left=a+'px';el.style.width=Math.max(5,b-a-2)+'px';
    el.style.top=laneY(c.lane)+'px';
    el.style.setProperty('--indent',Math.max(0,-a+10)+'px')
@@ -447,7 +510,7 @@ function desktopTime(i,j,field){
   message('')
  }
  function select(c){
-  active=c;fields();paint()
+  stopFollowing();motion=null;active=c;fields();paint()
  }
  const past=[],future=[];
  let typing=null;
@@ -468,7 +531,7 @@ function desktopTime(i,j,field){
  }
  function move(from,to){
   if(drag||!from.length)return;
-  typing=null;
+  stopFollowing();motion=null;typing=null;
   const state=from.pop();
   to.push(capture(state.c));
   model.restore(state);tracks=state.tracks;active=state.c;
@@ -478,6 +541,7 @@ function desktopTime(i,j,field){
  click('timeUndo',()=>move(past,future));
  click('timeRedo',()=>move(future,past));
  function typed(final=false,input=null){
+  stopFollowing();
   const t=parseTime(clock.value),raw=endClock.value.trim(),end=parseTime(raw);
   if(!Number.isSafeInteger(t)||t<0||t>=limit){
    if(final)message('Enter a valid start time within the song.');
@@ -500,7 +564,7 @@ function desktopTime(i,j,field){
   input.onchange=()=>{if(typed(true))fields()};
   click(input.id+'Now',()=>{input.value=time(position());typed(true)})
  }
- click('autoEnd',()=>{const before=capture();model.revise(active,active.part.t,null,true);record(before);fields();paint()});
+ click('autoEnd',()=>{stopFollowing();const before=capture();model.revise(active,active.part.t,null,true);record(before);fields();paint()});
  function jumpToCue(c){
   if(c.part.t==null)return;
   select(c);center(c);
@@ -514,7 +578,10 @@ function desktopTime(i,j,field){
   if(drag)return;
   const delta=(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)*(e.deltaMode===1?16:e.deltaMode===2?width:1);
   if(e.ctrlKey||e.metaKey)zoom(Math.exp(-clamp(delta,-240,240)*.0025),e.clientX-view.getBoundingClientRect().left);
-  else{left+=delta/scale;paint()}
+  else{
+   const target=motion?.scale??scale;
+   glide((motion?.to??left)+delta/target,target,110)
+  }
  },{passive:false});
  function key(e){
   if(!dlg.open||!studio.isConnected||drag)return;
@@ -535,6 +602,7 @@ function desktopTime(i,j,field){
  dlg.addEventListener('keydown',key);
  view.onpointerdown=e=>{
   if(e.button!==0||drag)return;
+  stopFollowing();motion=null;
   e.preventDefault();view.focus({preventScroll:true});
   const node=e.target.closest('.timeClip'),c=node&&items[+node.dataset.key];
   if(c)select(c);
@@ -578,8 +646,8 @@ function desktopTime(i,j,field){
  view.onpointerup=view.onpointercancel=view.onlostpointercapture=release;
  function player(){
   const at=position(),px=x(at);
-  head.hidden=!audioReady||px<0||px>width;
-  head.style.left=px+'px';
+  head.hidden=(!audioReady&&!following)||px<0||px>width;
+  head.style.left=(following?width*.2:px)+'px';
   const readout=$('timePosition');
   if(readout.textContent!==time(at))readout.textContent=time(at);
   const play=$('timePlay'),state=audio.paused?'Play':'Pause';
@@ -592,7 +660,18 @@ function desktopTime(i,j,field){
  }
  function tick(){
   if(!dlg.open||!studio.isConnected)return dispose();
-  player();lyrics.render(position());clicks.update();frame=requestAnimationFrame(tick)
+  const at=position();
+  lyrics.render(at);
+  if(following){
+   lyrics.follow(at,false);
+   if(left!==followLeft(at,width,scale))paint();else player()
+  }else if(motion){
+   const next=timelineFrame(motion,performance.now());
+   left=next.left;scale=next.scale;
+   if(next.done)motion=null;
+   paint()
+  }else player();
+  clicks.update();frame=requestAnimationFrame(tick)
  }
  click('timePlay',()=>{
   if(audio.paused&&(x(position())<0||x(position())>width))seek(active.part.t,false);

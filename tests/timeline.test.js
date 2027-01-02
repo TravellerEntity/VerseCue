@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const src=n=>fs.readFileSync(path.join(__dirname,'../dist/'+n+'.js'),'utf8');
-const {makeTimeline,clickTimes,line,word}=new Function(src('formats')+'\n'+src('timeline')+'\nreturn {makeTimeline,clickTimes,line,word}')();
+const {makeTimeline,clickTimes,line,word,timelineFrame,followLeft}=new Function(src('formats')+'\n'+src('timeline')+'\nreturn {makeTimeline,clickTimes,line,word,timelineFrame,followLeft}')();
 test('initial interval partition uses the minimum lanes within the two to six limits',()=>{
  for(const count of [1,2,3,4,5,6,7,13]){
   const lines=Array.from({length:count},(_,i)=>line(String(i),100+i,900));
@@ -131,4 +131,26 @@ test('undoing an edit to a proposed cue restores row order and its untimed statu
  assert.equal(model.lines[1],model.home.l);
  model.commit(model.items[0]);
  assert.equal(project.lines[1].t,null)
+});
+test('follow keeps the playhead at 20% even at song boundaries',()=>{
+ for(const width of [720,934])for(const scale of [.003,.5,6]){
+  const left=followLeft(0,width,scale);
+  for(const ms of [0,1000,2000,180000]){
+   const at=followLeft(ms,width,scale);
+   assert.ok(Math.abs((ms-at)*scale-width*.2)<1e-8);
+   assert.ok(Math.abs(at-left-ms)<1e-8)
+  }
+ }
+});
+test('timeline camera keeps a zoom anchor stationary and settles at the requested time',()=>{
+ const motion={from:1000,to:2500,initial:.2,scale:.8,start:50,duration:150};
+ let last=0;
+ for(let now=50;now<=200;now++){
+  const {left,scale,done}=timelineFrame(motion,now);
+  assert.ok(left>=last);
+  assert.ok(Math.abs((3000-left)*scale-400)<1e-8);
+  assert.equal(done,now===200);
+  last=left
+ }
+ assert.equal(last,2500)
 });
