@@ -57,6 +57,40 @@ function timelinePeaks(file){
  }
  return timelineAudio.get(file)
 }
+// Reserve a line across its word boundaries, including short pauses. Split
+// simultaneous parts within the line into separate non-overlapping runs.
+function assignTimelineLanes(items){
+ const sorted=items.slice().sort((a,b)=>a.part.t-b.part.t);
+ const lines=new Map(),edges=[];
+ for(const c of sorted){
+  if(!lines.has(c.l))lines.set(c.l,[]);
+  const runs=lines.get(c.l);
+  let run=runs.find(r=>r.end<=c.part.t);
+  if(!run){run={parts:[],end:c.end};runs.push(run)}
+  run.parts.push(c);run.end=c.end
+ }
+ const runs=[...lines.values()].flat().sort((a,b)=>a.parts[0].part.t-b.parts[0].part.t);
+ for(const run of runs){
+  let lane=edges.findIndex(end=>end<=run.parts[0].part.t);
+  if(lane<0)lane=edges.length;
+  if(lane===6){
+   // At the limit, reclaim gaps rather than overlap clips unnecessarily.
+   edges.length=0;
+   const preferred=new Map();
+   for(const c of sorted){
+    let k=preferred.get(c.l);
+    if(k==null||edges[k]>c.part.t)k=edges.findIndex(end=>end<=c.part.t);
+    if(k<0)k=edges.length<6?edges.length:edges.indexOf(Math.min(...edges));
+    edges[k]=Math.max(edges[k]??0,c.end);
+    preferred.set(c.l,k);c.lane=k
+   }
+   break
+  }
+  edges[lane]=run.end;
+  for(const c of run.parts)c.lane=lane
+ }
+ return Math.max(2,edges.length)
+}
 function makeTimeline(project,i,j,at,length){
  const words=project.mode==='word',lines=structuredClone(project.lines),items=[];
  const anchor=words?lines[i].words[j]:lines[i];
@@ -83,15 +117,7 @@ function makeTimeline(project,i,j,at,length){
   }
  }
  calculate();
- const edges=[];
- for(const c of items.slice().sort((a,b)=>a.part.t-b.part.t)){
-  let lane=edges.findIndex(t=>t<=c.part.t);
-  if(lane<0)lane=edges.length;
-  if(lane>=6)lane=edges.indexOf(Math.min(...edges));
-  edges[lane]=Math.max(edges[lane]||0,c.end);
-  c.lane=lane
- }
- tracks=Math.max(2,edges.length);
+ tracks=assignTimelineLanes(items);
  function revise(c,start,end,reset=false){
   const a=c.part,old=a.t,l=c.l;
   if(c===home)proposed=false;
@@ -272,11 +298,13 @@ function timelineLyrics(model,jump,release){
  };
  function layout(){
   focus=slide=null;
-  const height=box.clientHeight;
-  box.style.paddingBlock=height/2+'px';
   markWrappedSplits([...box.querySelectorAll('.splitPoint')])
  }
- const observer=new ResizeObserver(layout);observer.observe(box);
+ // Height-only changes preserve the center via symmetric CSS padding.
+ let layoutWidth=box.clientWidth;
+ const observer=new ResizeObserver(()=>{
+  if(layoutWidth!==box.clientWidth){layoutWidth=box.clientWidth;layout()}
+ });observer.observe(box);
  function reveal(c){
   // Layout offsets stay stable during the dialog's opening scale animation.
   const element=targets.get(c.part).element;
@@ -284,18 +312,18 @@ function timelineLyrics(model,jump,release){
   for(let node=element;node&&node!==box;node=node.offsetParent)y+=node.offsetTop;
   box.scrollTop=y-box.clientHeight/2;expected=box.scrollTop
  }
- function follow(ms,instant){
+ function follow(ms,restart){
   const group=playingGroup(groups,ms)||groups.findLast(g=>g.t<=ms)||groups[0];
   if(!group)return;
   const now=performance.now();
-  if(instant||group!==focus){
+  if(restart||group!==focus){
    focus=group;
    const from=box.scrollTop;
    const to=(group.top.offsetTop+group.bottom.offsetTop+group.bottom.offsetHeight-box.clientHeight)/2;
    slide={from,to,start:now}
   }
   if(!slide)return;
-  const t=instant||reduced.matches?1:Math.min(1,(now-slide.start)/220);
+  const t=reduced.matches?1:Math.min(1,(now-slide.start)/220);
   box.scrollTop=slide.to+(slide.from-slide.to)*(1-t)**3;
   expected=box.scrollTop;
   if(t===1)slide=null
@@ -381,26 +409,39 @@ function desktopTime(i,j,field){
  speed.value=String(rate);
  speed.onchange=()=>setRate(Number(speed.value));
  const clicks=timingClicks(model);
- let following=false,motion=null;
+ let following=false,motion=null,approach=null;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const lyrics=timelineLyrics(model,jumpToCue,stopFollowing);
  function setFollowing(on){
-  following=on;
+  following=on;approach=null;
   const button=$('timeFollow');
   button.setAttribute('aria-pressed',String(on));
   button.innerHTML=on?icon('visibility')+'Stop':icon('edit_audio')+'Follow song';
   if(on){
    motion=null;
    const at=position();
+   if(!reduced.matches)approach={from:left,start:performance.now()};
    lyrics.render(at);lyrics.follow(at,true);paint()
   }
  }
  function stopFollowing(){if(following)setFollowing(false)}
  click('timeFollow',()=>setFollowing(!following));
- const top=34;
- let laneHeight=52;
- const middle=()=>Math.ceil(tracks/2);
- const laneY=k=>top+4+k*laneHeight+(k>=middle()?laneHeight-52:0);
+ const top=34,laneHeight=48;
+ const laneY=k=>top+4+k*laneHeight;
+ // Keep existing rows at fixed offsets from the ruler. Reveal each new
+ // bottom row by extending the viewport and taking equal space from lyrics.
+ let trackSpace=tracks*laneHeight,growth=null;
+ function sizeViewport(){
+  view.style.height=(top+trackSpace)+'px';
+  studio.style.setProperty('--added-tracks-height',(trackSpace-model.tracks*laneHeight)+'px')
+ }
+ sizeViewport();
+ function resizeTracks(count){
+  tracks=count;
+  const to=tracks*laneHeight;
+  growth=reduced.matches?null:{from:trackSpace,to,start:performance.now()};
+  if(!growth){trackSpace=to;sizeViewport()}
+ }
 
  const nodes=new Map();
  let width=view.clientWidth||800;
@@ -428,11 +469,16 @@ function desktopTime(i,j,field){
  function paint(){
   if(disposed)return;
   width=view.clientWidth||width;
-  left=following?followLeft(position(),width,scale):bounded(left,scale);
+  if(following){
+   const target=followLeft(position(),width,scale);
+   if(approach){
+    const t=Math.min(1,(performance.now()-approach.start)/220);
+    left=target+(approach.from-target)*(1-t)**3;
+    if(t===1)approach=null
+   }else left=target
+  }else left=bounded(left,scale);
   const focus=!!peaks;
-  laneHeight=focus?(tracks<=3?76:62):52;
   view.classList.toggle('voiceFocus',!!focus);
-  view.style.height=(top+tracks*laneHeight+6)+'px';
   const h=view.clientHeight,dpr=window.devicePixelRatio||1;
   const pixels=Math.round(width*dpr),rows=Math.round(h*dpr);
   if(canvas.width!==pixels||canvas.height!==rows){
@@ -453,10 +499,10 @@ function desktopTime(i,j,field){
    ctx.globalAlpha=1
   }
   ctx.fillStyle=color('edge');ctx.globalAlpha=.55;
-  for(let k=0;k<tracks;k++)ctx.fillRect(0,top+k*laneHeight-2,width,1);
+  for(let k=0;k<tracks;k++)ctx.fillRect(0,top+k*laneHeight,width,1);
   if(focus){
    ctx.fillStyle=color('accent');ctx.globalAlpha=.77;
-   drawEnergy(ctx,peaks,width,left,1/scale,top+laneHeight*middle(),Math.min(92,laneHeight*tracks*.49))
+   drawEnergy(ctx,peaks,width,left,1/scale,top+(h-top)/2,Math.min(92,(h-top)*.49))
    const a=x(active.part.t),b=x(active.end);
    ctx.fillStyle=color('accent');ctx.globalAlpha=.11;
    ctx.fillRect(a,30,b-a,h-30);
@@ -534,7 +580,9 @@ function desktopTime(i,j,field){
   stopFollowing();motion=null;typing=null;
   const state=from.pop();
   to.push(capture(state.c));
-  model.restore(state);tracks=state.tracks;active=state.c;
+  model.restore(state);
+  if(tracks!==state.tracks)resizeTracks(state.tracks);
+  active=state.c;
   fields();buttons();
   if(x(active.part.t)<0||x(active.part.t)>width)center(active);else paint()
  }
@@ -571,7 +619,7 @@ function desktopTime(i,j,field){
   if(audioReady)seek(c.part.t,false)
  }
  click('homeCue',()=>{jumpToCue(home);lyrics.reveal(home)});
- click('addLane',()=>{const before=capture();tracks=Math.min(6,tracks+1);record(before);paint()});
+ click('addLane',()=>{const before=capture();resizeTracks(Math.min(6,tracks+1));record(before);paint()});
  click('lessTime',()=>zoom(1/1.35));click('moreTime',()=>zoom(1.35));
  view.addEventListener('wheel',e=>{
   e.preventDefault();
@@ -647,7 +695,7 @@ function desktopTime(i,j,field){
  function player(){
   const at=position(),px=x(at);
   head.hidden=(!audioReady&&!following)||px<0||px>width;
-  head.style.left=(following?width*.2:px)+'px';
+  head.style.left=(following&&!approach?width*.2:px)+'px';
   const readout=$('timePosition');
   if(readout.textContent!==time(at))readout.textContent=time(at);
   const play=$('timePlay'),state=audio.paused?'Play':'Pause';
@@ -661,16 +709,23 @@ function desktopTime(i,j,field){
  function tick(){
   if(!dlg.open||!studio.isConnected)return dispose();
   const at=position();
+  const resizing=!!growth;
+  if(growth){
+   const t=Math.min(1,(performance.now()-growth.start)/190);
+   trackSpace=growth.to+(growth.from-growth.to)*(1-t)**3;
+   sizeViewport();
+   if(t===1)growth=null
+  }
   lyrics.render(at);
   if(following){
    lyrics.follow(at,false);
-   if(left!==followLeft(at,width,scale))paint();else player()
+   if(resizing||approach||left!==followLeft(at,width,scale))paint();else player()
   }else if(motion){
    const next=timelineFrame(motion,performance.now());
    left=next.left;scale=next.scale;
    if(next.done)motion=null;
    paint()
-  }else player();
+  }else if(resizing)paint();else player();
   clicks.update();frame=requestAnimationFrame(tick)
  }
  click('timePlay',()=>{

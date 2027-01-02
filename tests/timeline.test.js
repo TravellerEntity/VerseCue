@@ -154,3 +154,28 @@ test('timeline camera keeps a zoom anchor stationary and settles at the requeste
  }
  assert.equal(last,2500)
 });
+test('a backing line stays together as the preceding lead ends and the next starts',()=>{
+ const lines=[
+  line('lead',0,null,[word('lead',0,400)]),
+  line('Just what they sold you',200,null,[word('Just ',200,300),word('what ',300,400),
+   word('they ',420,500),word('sold ',500,600),word('you',600,800)]),
+  line('next',500,null,[word('next',500,900)])
+ ];
+ const model=makeTimeline({mode:'word',lines},1,2,420,1000);
+ assert.equal(model.tracks,2);
+ assert.deepEqual(model.items.map(c=>c.lane),[0,1,1,1,1,1,0])
+});
+test('overlapping words in one line split only where needed',()=>{
+ const lines=[line('one two three',0,null,[word('one ',0,400),word('two ',300,500),word('three',400,600)])];
+ const model=makeTimeline({mode:'word',lines},0,0,0,1000);
+ assert.deepEqual(model.items.map(c=>c.lane),[0,1,0])
+});
+test('the six-track limit reclaims pauses before overlapping any clips',()=>{
+ const lines=Array.from({length:7},(_,i)=>line('a b',100*i,null,
+  [word('a ',100*i,100*i+80),word('b',1000+i*100,1080+i*100)]));
+ const model=makeTimeline({mode:'word',lines},0,0,0,2000);
+ assert.ok(model.tracks<=6);
+ for(const a of model.items)for(const b of model.items){
+  if(a!==b&&a.lane===b.lane)assert.ok(a.end<=b.part.t||b.end<=a.part.t)
+ }
+});
