@@ -6,10 +6,12 @@ html[data-phone=true] #dialog:has(#cloudRows){
  border:0;border-radius:0;
  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))
 }
-html[data-phone=true] #dialog[open]:has(#cloudRows){display:flex;flex-direction:column}
-html[data-phone=true] #cloudBody:has(#cloudRows){display:flex;flex-direction:column;flex:1;min-height:170px}
-html[data-phone=true] #cloudRows{max-height:none;flex:1}
-html[data-phone=true] #cloudBody:has(#cloudRows)>:not(#cloudRows){flex-shrink:0}
+#dialog[open]:has(#cloudRows){display:flex;flex-direction:column}
+html:not([data-phone=true]) #dialog:has(#cloudRows){height:90dvh}
+#dialog:has(#cloudRows) #cloudProgress{flex:1}
+#cloudBody:has(#cloudRows){display:flex;flex-direction:column;flex:1;min-height:170px}
+#cloudBody:has(#cloudRows)>:not(#cloudRows){flex-shrink:0}
+#cloudBody .projectSearch{margin-top:14px}
 html[data-theme] #cloudOverlay::backdrop{background:#05090f88;backdrop-filter:blur(3px)}
 #cloudOverlay:has(#overlayProgress:not([hidden])) #overlayBody{display:none}
 .googleButton::after{
@@ -23,11 +25,11 @@ html[data-theme] #cloudOverlay::backdrop{background:#05090f88;backdrop-filter:bl
 #cloudSettings{margin-left:auto}
 .cloudStatus,.copyInfo{padding:15px;border-radius:16px;background:var(--bg);margin:14px 0;overflow-wrap:anywhere}
 .cloudStatus{display:flex;align-items:center;gap:15px}
-.cloudStatus svg,.copyInfo small,#cloudRows .also.newest,.transferAction{color:var(--accent)}
+.cloudStatus svg,.copyInfo small,#cloudRows .also.newest{color:var(--accent)}
 #cloudRows .also.older{color:var(--bad)}
 #cloudRows .also.current{color:white}
 :root[data-theme=light] #cloudRows .also.current{color:black}
-.cloudStatus p,.copyInfo p,#direction{font-size:.88rem}
+.cloudStatus p,.copyInfo p{font-size:.88rem}
 .copyInfo .copyBullet{color:var(--muted)}
 .copyInfo .newer{color:var(--accent)}
 .copyInfo .older{color:var(--bad)}
@@ -35,19 +37,22 @@ html[data-theme] #cloudOverlay::backdrop{background:#05090f88;backdrop-filter:bl
 .copyArrow svg{width:28px;height:28px}
 :root[data-theme=light] .copyArrow svg{filter:drop-shadow(0 1px 2px #000b)}
 .copyInfo strong{display:block;margin:4px 0}
-#direction{margin:14px 0 10px}
 #cloudBody .segment button{padding:0 6px;white-space:normal}
-#cloudRows,#songs:has(.split){max-height:38dvh;overflow:auto;margin-top:10px;overscroll-behavior:contain;padding:4px}
+#cloudRows{flex:1;min-height:0}
+#songs:has(.split){max-height:38dvh}
+#cloudRows,#songs:has(.split){overflow:auto;margin-top:10px;overscroll-behavior:contain;padding:4px}
 #cloudRows .choice{
  display:grid;grid-template-columns:minmax(0,1fr) 95px;align-items:center;
  padding:12px 6px;font-size:inherit;line-height:inherit
 }
-.driveActions{display:flex;align-items:center;gap:3px}
+.driveActions{display:flex;justify-content:flex-end;align-items:center;gap:3px}
 .driveActions button{width:46px;height:44px;padding:0;border-radius:24px 9px 9px 24px}
-.driveActions button:last-child{border-radius:9px 24px 24px 9px}
+.driveActions button.destructive{border-radius:9px 24px 24px 9px}
+.driveActions button:only-child{width:44px;border-radius:50%}
+.driveActions .transferOutline{border:2px solid var(--accent);background:var(--btn);color:var(--accent)}
+@media(hover:hover){.driveActions .transferOutline:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 12%,var(--btn))}}
 #cloudRows .choice+.choice{border-top:1px solid var(--border)}
 #cloudRows p{padding:18px 0;text-align:center}
-.transferAction{display:grid;justify-items:center;gap:4px;font-size:.78rem;line-height:1.2}
 #cloudProgress,#overlayProgress{display:flex;align-items:center;justify-content:center;gap:14px;padding:22px 0;color:var(--text)}
 #cloudProgress:has(.transferMeter),#overlayProgress:has(.transferMeter){flex-direction:column;gap:10px}
 .transferMeter{width:100%;font-size:.85rem;font-variant-numeric:tabular-nums;color:var(--muted)}

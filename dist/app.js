@@ -1095,9 +1095,12 @@ function songForm(edit=false){
  else activate(blank(title,artist))
  })
 }
+function projectSearch(id){
+ return '<div class="projectSearch">'+icon('search')+'<input id="'+id+'" type="search" placeholder="Search title or artist" aria-label="Search projects"></div>'
+}
 function savedSongs(){
  const songs=Object.values(projects).sort((a,b)=>b.changed-a.changed);
- modal('Load project','<input id="find" type="search" placeholder="Search title or artist" aria-label="Search projects"><div id="songs"></div><hr>'+autosaveNote()+'<div class="error" id="err" role="alert"></div><div class="projectActions">'+button('newSong','New project','add','primary')+button('uploadProject','Upload project','upload_file','outlined')+'</div>'+cloud.driveButton());
+ modal('Load project',projectSearch('find')+'<div id="songs"></div><hr>'+autosaveNote()+'<div class="error" id="err" role="alert"></div><div class="projectActions">'+button('newSong','New project','add','primary')+button('uploadProject','Upload project','upload_file','outlined')+'</div>'+cloud.driveButton());
  click('cloudProjects',cloud.open);
  function show(){
  const q=normalize($('find').value),res=songs.filter(s=>normalize(s.title+' '+s.artist).includes(q));

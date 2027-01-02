@@ -89,7 +89,12 @@ async function main(browser){
   p.artist='Test artist';p.audio='test';await storage('put',p.audio,{file,art});save()
  });
  const edited=await a.page.evaluate(()=>p.changed);
- await a.login();await a.click('localTab');await a.click('transfer0');
+ await a.login();
+ const cloudBox=await a.page.locator('#dialog').boundingBox();
+ assert.equal(cloudBox.height,780*.9);
+ await a.click('localTab');
+ assert.equal(await a.page.locator('#transfer0').getAttribute('class'),'primary');
+ await a.click('transfer0');
  await a.page.waitForSelector('#cloudRows .also');
  assert.equal(files.length,1);
  const id=files[0].appProperties.projectId;
@@ -99,7 +104,15 @@ async function main(browser){
   await a.click('retryCloud');
   for(const [tab,label] of [['driveTab',driveLabel],['localTab',localLabel]]){
    await a.click(tab);
-   assert.equal(await a.page.locator('#cloudRows .also').innerText(),label)
+   assert.equal(await a.page.locator('#cloudRows .also').innerText(),label);
+   const action=a.page.locator('#transfer0');
+   assert.equal(await action.getAttribute('class'),label==='Newest version'?'primary':'transferOutline');
+   assert.equal(await action.innerText(),'');
+   assert.equal(await action.getAttribute('title'),tab==='driveTab'?'Download':'Upload');
+   const size=await action.boundingBox();
+   assert.equal(size.height,44);
+   if(tab==='localTab')assert.equal(size.width,size.height);
+   assert.deepEqual(await a.page.locator('#dialog').boundingBox(),cloudBox)
   }
  }
  await a.click('driveTab');

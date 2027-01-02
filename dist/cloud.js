@@ -171,7 +171,7 @@ const cloud=(()=>{
   if(!drive.account())return settings(true);
   modal('Cloud projects','<div id="cloudBody"><div class="segment" role="group" aria-label="Project location">'+
    button('driveTab','Google Drive')+button('localTab','This device')+'</div>'+
-   '<p id="direction"></p><input id="cloudQuery" type="search" placeholder="Search title or artist" aria-label="Search projects">'+
+   projectSearch('cloudQuery')+
    '<div id="cloudRows"></div></div>'+feedback+'<button id="retryCloud" class="wide outlined" hidden>Refresh list</button>',
    '<button id="cloudSettings" aria-label="Cloud sync settings" title="Cloud sync settings">'+icon('cloudSettings')+'</button>');
   back(savedSongs);click('cloudSettings',()=>settings(true));
@@ -183,7 +183,6 @@ const cloud=(()=>{
   function show(){
    $('driveTab').setAttribute('aria-pressed',String(!upload));
    $('localTab').setAttribute('aria-pressed',String(upload));
-   $('direction').textContent=upload?'Choose a local project to upload to Google Drive.':'Download a project to open it here or delete its Drive copy.';
    const source=upload?local:remote,target=upload?remote:local;
    const q=normalize(input.value),matches=source.filter(s=>normalize(s.title+' '+s.artist).includes(q));
    rows.innerHTML=matches.map((s,i)=>{
@@ -197,10 +196,11 @@ const cloud=(()=>{
     const track='<span class="track"><strong class="cut">'+esc(s.title)+'</strong>'+
      (s.artist?'<small class="cut">'+esc(s.artist)+'</small>':'')+'<small>Updated '+stamp(s.changed)+'</small>'+
      comparison+'</span>';
-    if(upload)return button('transfer'+i,track+'<span class="transferAction">'+icon('arrow_upward')+'Upload</span>','','choice');
-    return '<div class="choice driveRow">'+track+'<div class="driveActions">'+
-     '<button id="transfer'+i+'" class="primary" aria-label="Download '+esc(s.title)+'" title="Download">'+icon('download')+'</button>'+
-     '<button id="cloudDelete'+i+'" class="primary destructive" aria-label="Delete '+esc(s.title)+' from Google Drive" title="Delete from Google Drive">'+icon('delete')+'</button></div></div>'
+    const action=upload?'Upload':'Download';
+    const style=other&&s.changed<=other.changed?'transferOutline':'primary';
+    const transferButton='<button id="transfer'+i+'" class="'+style+'" aria-label="'+action+' '+esc(s.title)+'" title="'+action+'">'+icon(upload?'upload':'download')+'</button>';
+    const remove=upload?'':'<button id="cloudDelete'+i+'" class="primary destructive" aria-label="Delete '+esc(s.title)+' from Google Drive" title="Delete from Google Drive">'+icon('delete')+'</button>';
+    return '<div class="choice driveRow">'+track+'<div class="driveActions">'+transferButton+remove+'</div></div>'
    }).join('')||'<p>'+(q?'No matching projects.':upload?'No projects saved on this device.':'No backups yet. Choose This device to upload your first project.')+'</p>';
    matches.forEach((s,i)=>{
     click('transfer'+i,()=>transfer(s));

@@ -133,6 +133,10 @@ p+p{margin-top:12px}
 .buttons{gap:8px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
 label{display:block;font-size:.875rem;color:var(--text);margin:15px 0 6px;font-weight:600}
 input:not([type=range]),textarea,select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--edge);background:var(--bg);outline-offset:0}
+.projectSearch{position:relative}
+.projectSearch input[type=search]{appearance:none;border-radius:999px;padding-inline-start:44px}
+.projectSearch svg{position:absolute;inset-inline-start:15px;top:50%;transform:translateY(-50%);width:21px;height:21px;pointer-events:none;color:var(--muted)}
+.projectSearch input::placeholder{color:var(--muted);opacity:1}
 textarea{resize:vertical;min-height:140px;height:28dvh;line-height:1.55}
 button.wide{width:100%;min-height:50px;margin:6px 0}
 .error{font-size:.91rem;margin:10px 0 0;overflow-wrap:anywhere}
