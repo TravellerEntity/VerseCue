@@ -399,6 +399,21 @@ function timelineFrame(motion,now){
 }
 function followLeft(ms,width,scale){return ms-width*.2/scale}
 
+// A separate modal keeps the timeline draft and undo stack mounted.
+function confirmTimingDiscard(model,mode){
+ const prompt=$('discardTimings');
+ // A second browser Back dismisses the warning, just like Escape.
+ if(prompt.open){prompt.close();return true}
+ const count=model.changedCount();
+ if(!count)return false;
+ const units=count+' '+mode+(count===1?'':'s');
+ $('discardMessage').textContent='You have unsaved timing changes to '+units+'. If you exit now, those changes will be lost.';
+ click('keepEditing',()=>prompt.close());
+ click('discardChanges',()=>{prompt.close();finishDialog()});
+ hideKeyTip();
+ prompt.showModal();
+ return true
+}
 function desktopTime(i,j,field){
  let length=duration();
  const model=makeTimeline(p,i,j,position(),length);
@@ -785,12 +800,14 @@ function desktopTime(i,j,field){
   if(audio.paused&&(x(position())<0||x(position())>width))seek(active.part.t,false);
   togglePlay()
  });
+ studio.confirmDiscard=()=>confirmTimingDiscard(model,p.mode);
  function save(){
-  closeDialog();change(()=>model.commit(active))
+  finishDialog();change(()=>model.commit(active))
  }
  click('apply',()=>{if(typed(true))save()});
  const observer=new ResizeObserver(paint);
  function dispose(){
+  delete studio.confirmDiscard;
   if(drag?.scrubbing)release({pointerId:drag.id});
   past.length=future.length=0;typing=null;
   if(dlg.contains(keyTip)){hideKeyTip();document.body.append(keyTip)}

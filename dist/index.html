@@ -110,6 +110,14 @@ try{applyTheme(localStorage.getItem('vc:theme')||'dark')}catch{}
 <div id="pop" hidden></div>
 <dialog id="helpOverlay" aria-labelledby="helpTitle"></dialog>
 <dialog id="dialog" aria-labelledby="heading"></dialog>
+<dialog id="discardTimings" aria-labelledby="discardTitle" aria-describedby="discardMessage">
+ <div class="panelrow"><h2 id="discardTitle">Discard timing changes?</h2></div>
+ <p id="discardMessage"></p>
+ <div class="buttons">
+  <button id="keepEditing" autofocus>Keep editing</button>
+  <button id="discardChanges" class="primary destructive">Discard changes</button>
+ </div>
+</dialog>
 <dialog id="cloudOverlay" aria-labelledby="cloudHeading"></dialog>
 <input type="file" hidden id="audioFile" accept="audio/*,.m4a,.flac,.ogg,.mp3,.wav,.aac,.opus">
 <input type="file" hidden id="projectFile" accept=".verspin,.versecue">
@@ -183,5 +191,5 @@ try{applyTheme(localStorage.getItem('vc:theme')||'dark')}catch{}
 </article>
 </details>
 </template>
-<script src="google-client.js?v=2"></script><script src="drive.js?v=8"></script><script src="cloud.js?v=12"></script><script src="timeline.js?v=8"></script><script src="app.js?v=136"></script>
+<script src="google-client.js?v=2"></script><script src="drive.js?v=8"></script><script src="cloud.js?v=12"></script><script src="timeline.js?v=9"></script><script src="app.js?v=137"></script>
 </body></html>

@@ -65,7 +65,11 @@ function closePop(){
  pop.inert=true;pop.hidden=true;
  if(pop.anchor===$('song'))$('song').setAttribute('aria-expanded','false')
 }
-function closeDialog(){cloud.cancel();dismissPanel(dlg);closePop()}
+function closeDialog(){
+ if(dlg.open&&!dlg.inert&&dlg.querySelector?.('#timeStudio')?.confirmDiscard?.())return;
+ finishDialog()
+}
+function finishDialog(){cloud.cancel();dismissPanel(dlg);closePop()}
 function dismissPanel(panel,afterClose){
  if(!panel.open||panel.inert)return;
  const motion=panel.getAnimations?.({subtree:true}).filter(a=>a.animationName?.startsWith('panel'))||[];

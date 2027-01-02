@@ -242,3 +242,32 @@ test('word count includes linked and automatic end changes but excludes metadata
  model.revise(c,300,null);
  assert.equal(model.changedCount(),0)
 });
+test('desktop exit protects the current draft until discard is confirmed',()=>{
+ const ui={discardTimings:{open:false,showModal(){this.open=true},close(){this.open=false}},discardMessage:{}};
+ const handlers={};
+ let exits=0;
+ const confirm=new Function('$','click','finishDialog','hideKeyTip',src('timeline')+';return confirmTimingDiscard')(
+  id=>ui[id],(id,fn)=>handlers[id]=fn,()=>exits++,()=>{});
+ const model=makeTimeline({mode:'line',lines:[line('first',100,200),line('last',300)]},0,0,0,1000);
+ const [first]=model.items,initial=model.snapshot(first);
+ assert.equal(confirm(model,'line'),false);
+ model.revise(first,100,250);
+ assert.equal(confirm(model,'line'),true);
+ assert.match(ui.discardMessage.textContent,/1 line\./);
+ handlers.keepEditing();
+ assert.equal(ui.discardTimings.open,false);
+ assert.equal(model.changedCount(),1);
+ model.restore(initial);
+ assert.equal(confirm(model,'line'),false);
+ assert.equal(exits,0);
+ const words={changedCount:()=>2};
+ assert.equal(confirm(words,'word'),true);
+ assert.match(ui.discardMessage.textContent,/2 words\./);
+ assert.equal(confirm(words,'word'),true);
+ assert.equal(ui.discardTimings.open,false);
+ assert.equal(exits,0);
+ confirm(words,'word');
+ handlers.discardChanges();
+ assert.equal(exits,1);
+ assert.equal(ui.discardTimings.open,false)
+});
