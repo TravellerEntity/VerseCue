@@ -1768,6 +1768,7 @@ function licenses(){
  }
 }
 const shortcuts={
+ zoomIn:['+'],zoomOut:['−'],zoomMod:['Mod'],
  play:['Space'],down:['↓'],up:['↑'],right:['→'],left:['←'],
  undo:['Mod','Z'],redo:['Mod','Shift','Z'],redoAlt:['Mod','Y'],save:['Mod','S']
 };
@@ -1857,55 +1858,72 @@ function help(overAppearance=false){
 
  const content=`
   <h3>1. Open your song</h3>
-  <p>Tap <strong>New project</strong>, then <strong>Open audio file</strong>. Choose the song on your device.</p>
+  <p>Tap <strong>New project</strong>, then <strong>Open audio file</strong>. Choose the recording you want to sync the lyrics to. If you’d like to practice first, tap <strong>Open demo</strong> instead.</p>
 
   <h3>2. Add the lyrics</h3>
-  <p>Open the menu at the top left and choose <strong>Import lyrics</strong>. Paste the lyrics as you want them to appear, one line per row. Include the chorus every time it repeats. Tap <strong>Import lyrics</strong>.</p>
-  <p>If you have a lyrics file, tap <strong>Choose lyrics file</strong> instead. To start fresh, turn off <strong>Import timing</strong> before choosing the file.</p>
+  <p>Open the menu at the top left and choose <strong>Import lyrics</strong>. Paste the lyrics with each line on a separate row. If the chorus repeats, include it each time it’s sung. Tap <strong>Import lyrics</strong>.</p>
+  <p>If you already have a lyrics file, tap <strong>Choose lyrics file</strong> instead. To keep the words but redo the timing yourself, turn off <strong>Import timing</strong> before you choose the file.</p>
 
   <h3>3. Sync as you listen</h3>
-  <p>Open the menu again. Under <strong>Sync mode</strong>, choose <strong>${modeLabel('Line')}</strong> or <strong>${modeLabel('Word')}</strong>.</p>
-  <p>Tap the first line or word, then press <strong>Play</strong>. Watch the outline and use the arrow at the bottom right.</p>
+  <p>Open the menu again and choose a <strong>Sync mode</strong>. Tap the first line or word, then press <strong>Play</strong>. The outline shows you which line or word to listen for next.</p>
   <p><strong>${modeLabel('Line')}</strong> — Tap the <span class="syncSample" role="img" aria-label="down arrow">${icon('arrow_downward')}</span>&nbsp;button as the singer starts each line.</p>
   <p><strong>${modeLabel('Word')}</strong> — Tap the <span class="syncSample" role="img" aria-label="right arrow">${icon('move_selection_right')}</span>&nbsp;button as the singer starts each word.</p>
-  <p>Each tap marks the start and moves the outline to the next line or word. During a break, wait for the singing to start again.</p>
-  <p>To redo the previous line or word, tap the other sync arrow. This clears its timing and jumps to two seconds before your tap.</p>
+  <p>Each tap sets the start time and moves the outline forward. If there’s a break in the singing, wait until you hear the next line before you tap again.</p>
+  <p>If you tap too early or too late, tap the other sync arrow. This clears the time you just set and takes you back two seconds so you can try again.</p>
 
   <h3>4. Check your timing in <strong>${modeLabel('Edit mode')}</strong></h3>
-  <p>Stay in <strong>${modeLabel('Edit mode')}</strong> so you can fix mistakes as you hear them. Drag the playback bar back a few seconds and press <strong>Play</strong>. Watch for each line or word to light up just as the singer starts it.</p>
-  <p>If something lights up too early or too late, pause and tap that line or word. Tap the time beside the line, adjust the start or end time and tap <strong>Apply</strong>. Replay that part to check your fix.</p>
+  <p>Drag the playback bar back a few seconds and press <strong>Play</strong>. Watch for each line or word to light up just as you hear it.</p>
+  <p>To make a correction, pause the song and tap the line or word you want to change. Tap the time beside the line, change the start or end time and tap <strong>Apply</strong>. Play that part again to check your timing.</p>
 
   <h3>5. Export your lyrics</h3>
-  <p>Tap <strong>Export</strong>. Under <strong>Lyrics</strong>, choose <strong>LRC</strong> for line timing or <strong>Enhanced LRC</strong> for word timing. Tap <strong>Download</strong>.</p>
-  <p>You can also download an editable copy of the current project to transfer or back up your work by tapping <strong>Download .verspin</strong> in the Export dialog.</p>
+  <p>Tap <strong>Export</strong> and choose a file format under <strong>Lyrics</strong>. For example, choose <strong>LRC</strong> to save the start time of each line or <strong>Enhanced LRC</strong> to save the timing of each word. Enhanced LRC is available in <strong>${modeLabel('Word mode')}</strong>. Tap <strong>Download</strong>.</p>
+  <p>To keep an editable copy of the whole project, tap <strong>Download .verspin</strong> in the same dialog. You can do this even if you haven’t finished syncing the song.</p>
 
   <h3>Sing along in <strong>${modeLabel('View mode')}</strong></h3>
-  <p>Ready to enjoy the song? Tap the pencil beside <strong>Export</strong> to hide the editing controls. Press <strong>Play</strong> and follow the lyrics as you sing along. Tap the headphones to return to <strong>${modeLabel('Edit mode')}</strong>.</p>
+  <p>Tap the pencil beside <strong>Export</strong> to hide the editing controls. Press <strong>Play</strong> and follow along as the lyrics light up. Tap the headphones to go back to <strong>${modeLabel('Edit mode')}</strong>.</p>
 
   <h3>Use parentheses for backing vocals</h3>
-  <p>Lyrics often use parentheses for backing vocals, echoes or ad-libs. In <strong>${modeLabel('Edit mode')}</strong>, you’ll see exactly what you type, including the parentheses. Sync the words as usual.</p>
-  <p>In <strong>${modeLabel('View mode')}</strong>, anything in parentheses is italicized and slightly dimmed until highlighted. For example, if you entered “The quick brown fox (Brown fox)” in <strong>${modeLabel('Edit mode')}</strong>, it would render in <strong>${modeLabel('View mode')}</strong> as:</p>
+  <p>Put parentheses around backing vocals, echoes or ad-libs and sync them just as you would the rest of the lyrics. You’ll still see the parentheses in <strong>${modeLabel('Edit mode')}</strong>.</p>
+  <p>In <strong>${modeLabel('View mode')}</strong>, the words inside the parentheses appear in italics and are slightly dimmer until they light up. For example, if you type “The quick brown fox (Brown fox)” on one line, it looks like this.</p>
   ${example('The quick brown fox (Brown fox)')}
-  <p>But if you put “(Brown fox)” on its own line in <strong>${modeLabel('Edit mode')}</strong>, it would appear in <strong>${modeLabel('View mode')}</strong> as:</p>
+  <p>If you put “(Brown fox)” on a line of its own, it looks like this instead.</p>
   ${example('(Brown fox)')}
 
   <h3>Slow down a fast part</h3>
-  <p>Tap <strong>1×</strong> and choose a slower speed. Switch back to <strong>1×</strong> to hear the song at its usual speed.</p>
+  <p>If it’s hard to tap in time with the singer, tap <strong>1×</strong> and choose a slower speed. When you’re done syncing that part, tap the speed again and choose <strong>1×</strong> to hear it at the original speed.</p>
 
   <h3>Sync syllables</h3>
-  <p>Tap the three dots beside a line and choose <strong>Edit line</strong>. Put <kbd>|</kbd> between syllables, as in <strong>but|ter|fly</strong>. Save with the check mark. In <strong>${modeLabel('Word mode')}</strong>, tap once per syllable. The word stays together when you export.</p>
+  <p>Tap the three dots beside a line and choose <strong>Edit line</strong>. Type <kbd>|</kbd> wherever you want to split a word, as in <strong>but|ter|fly</strong>. Tap the check mark to save the line.</p>
+  <p>In <strong>${modeLabel('Word mode')}</strong>, tap once for each syllable as you hear it. When you export the lyrics, the syllables still form a single word.</p>
+
+  <h3>Adjust timing on the timeline</h3>
+  <p>The timeline is currently available only on computers and tablets. In <strong>${modeLabel('Edit mode')}</strong>, tap a line or word, then tap the time beside the line. If you don’t see the timeline below the start and end times, try making the window wider or turning your tablet sideways.</p>
+  <p>Each block shows when a line or word starts and ends. Tap any block to select it. The first block you selected stays highlighted so you can find it again. The times above the timeline always belong to the selected block.</p>
+  <p>The waveform behind the blocks shows where the recording gets louder and quieter. Tap an empty spot just before the part you want to hear, then press <strong>Play</strong>. Watch where the thin vertical line is when you hear the singer start the word.</p>
+  <p>If a word starts and ends too late, drag the middle of its block to the left. This moves both times by the same amount. If it starts on time but stays lit too long, drag just the right edge to the left. Drag the left edge to change only the start time.</p>
+  <p>You can also type a time in either box or pause the song and tap <strong>Use player time</strong> beside the box you want to change.</p>
+  <p>When the end time is set to <strong>Auto</strong>, Verspin usually ends a word when the next one starts. Dragging the right edge sets a <strong>Manual</strong> end time. Tap <strong>Manual</strong> or <strong>Imported</strong> beside <strong>End time</strong> to let Verspin work it out again.</p>
+  <p>Drag the background or scroll to move along the song. To zoom in or out, tap <strong>+</strong> or <strong>−</strong> below the timeline, press ${keycaps('zoomIn')} or ${keycaps('zoomOut')}, or hold ${keycaps('zoomMod')} while you scroll.</p>
+  <p>If two lines overlap, drag one block up or down to another track so you can see both. Tap <strong>Add track</strong> if you need more room. You can have up to six tracks.</p>
+  <p>Tap <strong>Apply</strong> to keep all the timing changes you made, or <strong>Cancel</strong> to discard them. Moving a line to an earlier start time can change its place in the lyrics. Moving it straight up or down won’t. When you close the timeline, the tracks disappear and the lyrics go back to a single list.</p>
 
   <hr style="margin-block:20px">
   <h3 id="appearanceGuide">Appearance</h3>
-  <p>Open <strong>Appearance</strong> in the menu to change how Verspin looks.</p>
-  <p><strong>Light</strong> uses a pale background, <strong>Dark</strong> uses dark gray, and <strong>Midnight</strong> uses pure black. <strong>Follow system</strong> matches your device’s light or dark setting. On some phones, dark mode uses Midnight.</p>
-  <p><strong>Gradient highlight</strong> sweeps across the lyrics as you sing. <strong>Block highlight</strong> lights up each line or word all at once.</p>
-  <p><strong>Show word split markers</strong> adds a thin line wherever you split a word in <strong>${modeLabel('Edit mode')}</strong>. Turn it off to hide the lines and keep your splits.</p>
-  <p><strong>Show instrumental breaks</strong> marks pauses in the singing with three dots in <strong>${modeLabel('View mode')}</strong>. Tap the dots to jump to the start of a break.</p>
-  <p><strong>Show countdown during breaks</strong> adds a timer beside the three dots in <strong>${modeLabel('View mode')}</strong>. It counts down the seconds until the next line. Turn it off to see just the dots.</p>
-  <p><strong>Minimum break duration</strong> sets how long a pause needs to be for the dots to appear. Choose 5s to show breaks of five seconds or longer.</p>
+  <p>Open the menu and tap <strong>Appearance</strong> to change how Verspin looks.</p>
+  <p>Choose <strong>Light</strong> for a pale background, <strong>Dark</strong> for dark gray or <strong>Midnight</strong> for black. <strong>Follow system</strong> changes the theme when your device switches between light and dark mode. On some phones, it uses Midnight for dark mode.</p>
+  <p>With <strong>Gradient highlight</strong>, the highlight moves across each line or word as it’s sung. With <strong>Block highlight</strong>, the entire line or word lights up at once.</p>
+  <p><strong>Show word split markers</strong> puts a thin line between syllables you’ve split in <strong>${modeLabel('Edit mode')}</strong>. Turning it off hides the markers and keeps the timing of each syllable.</p>
+  <p><strong>Show instrumental breaks</strong> shows three dots in <strong>${modeLabel('View mode')}</strong> when the singing stops. Tap the dots to play from the start of the break.</p>
+  <p>Turn on <strong>Show countdown during breaks</strong> to see how many seconds are left before the next line starts.</p>
+  <p><strong>Minimum break duration</strong> determines which pauses count as breaks. For example, choose <strong>5s</strong> to show the dots only when there are at least five seconds between lines.</p>
   <hr style="margin-block:20px">
-  `+'<h3>Keyboard shortcuts</h3><ul class="shortcutList">'+rows+'</ul><h3>Storage</h3><p>Projects and audio are kept in this browser. Export backups before clearing site data. Your saved songs are searchable under Load.</p><p>You can also <em>manually</em> back up projects to Google Drive. Sign in under <strong>Cloud sync</strong>, then open <strong>Load project → Cloud projects</strong>. Choose <strong>This device</strong> to upload a project or <strong>Google Drive</strong> to download it on another device.</p>';
+  <h3>Keyboard shortcuts</h3>
+  <ul class="shortcutList">${rows}</ul>
+  <h3>Storage</h3>
+  <p>Verspin saves your projects automatically in this browser. Tap <strong>Load</strong> to find a project by song title or artist. Clearing your browser’s site data can erase your projects, so make a backup first.</p>
+  <p>To open a <strong>.verspin</strong> file you downloaded earlier, tap <strong>Load</strong>, then <strong>Upload project</strong> and choose the file on your device.</p>
+  <p>To back up a project to Google Drive, open <strong>Cloud sync</strong> in the menu and sign in. Tap <strong>Load</strong>, then <strong>Cloud projects</strong>. Choose <strong>This device</strong> to upload a project or <strong>Google Drive</strong> to download one.</p>
+  <p>If you make more changes, upload the project again to update your backup. Verspin doesn’t send changes to Google Drive automatically.</p>`;
  if(!overAppearance){
   modal('How to sync',content);
   fitExamples(dlg);
